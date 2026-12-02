@@ -1,6 +1,6 @@
 /* VVoice — two styles, not just two palettes:
    light = "Angel": luminous ivory, light rays from above, soft rounded pills, thin strokes, Cormorant Garamond titles.
-   dark  = "Fallen angel": black, print grain, sharp corners, hard inverted blocks, heavy Anton uppercase titles.
+   dark  = "Fallen angel": black, print grain, rounded but hard inverted blocks, heavy Anton uppercase titles.
    Shared rules below are written with variables; the theme-specific shapes are in the two blocks at the end of the file.
    Fonts (bundled, OFL): Cormorant Garamond, Anton, Plus Jakarta Sans.
    Theme is chosen by [data-theme] on <html> (set by theme.js before first paint). */
@@ -32,7 +32,7 @@
   /* the last light of a fallen halo */
   --glow:radial-gradient(55% 40% at 50% -10%,rgba(255,255,255,.08),rgba(255,255,255,0) 70%),radial-gradient(120% 90% at 50% 50%,transparent 55%,rgba(0,0,0,.65) 100%);
   --grain-op:.1;--grain-filter:invert(1);--grain-blend:screen;
-  --r:6px;--r2:3px;--rc:4px;--rb:2px;--stroke:1.9;
+  --r:20px;--r2:12px;--rc:16px;--rb:999px;--stroke:1.9;
   --display:'Anton','Impact','Arial Narrow Bold',sans-serif;
   --halo:none;
 }
@@ -222,7 +222,7 @@ code{font-family:ui-monospace,Consolas,monospace;background:var(--ink-soft);bord
 [data-theme=light] .switch input:checked{background:#1d1d20}
 [data-theme=light] .chip-top,[data-theme=light] .theme-btn{background:rgba(255,255,255,.8);border-color:var(--line)}
 
-/* ================= Fallen angel (dark): hard, sharp, inked ================= */
+/* ================= Fallen angel (dark): hard, inked (corners stay rounded: Quang dislikes square ones) ================= */
 [data-theme=dark] .topbar{border-bottom:2px solid var(--text)}
 [data-theme=dark] .panel,[data-theme=dark] .main{border:1.5px solid var(--line2);box-shadow:none;backdrop-filter:none}
 [data-theme=dark] .card,[data-theme=dark] .take,[data-theme=dark] .bar-bottom,[data-theme=dark] .toolbar{box-shadow:none;border-color:var(--line2)}
@@ -230,10 +230,6 @@ code{font-family:ui-monospace,Consolas,monospace;background:var(--ink-soft);bord
 [data-theme=dark] .btn.sm{font-size:11px}
 [data-theme=dark] .btn.primary{box-shadow:4px 4px 0 rgba(255,255,255,.18)}
 [data-theme=dark] .btn.primary:hover:not(:disabled){box-shadow:6px 6px 0 rgba(255,255,255,.25);transform:translate(-1px,-1px)}
-[data-theme=dark] .avatar{border-radius:3px}
-[data-theme=dark] .rail a{border-radius:3px}
-[data-theme=dark] .chip,[data-theme=dark] .badge,[data-theme=dark] .chip-top{border-radius:2px;text-transform:uppercase;letter-spacing:.05em}
-[data-theme=dark] .theme-btn{border-radius:3px}
-[data-theme=dark] .switch input{border-radius:2px}[data-theme=dark] .switch input::after{border-radius:1px}
+[data-theme=dark] .chip,[data-theme=dark] .badge,[data-theme=dark] .chip-top{text-transform:uppercase;letter-spacing:.05em}
 [data-theme=dark] .rail .logo{filter:drop-shadow(0 0 8px rgba(255,255,255,.18))}
 [data-theme=dark] .page-h{letter-spacing:.015em}
