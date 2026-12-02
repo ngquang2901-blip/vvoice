@@ -661,7 +661,7 @@ PAGES.audiobook = {
     loadLangs().then(langs => { const lp = langPicker(langs.tts, S.abLang || '', ['', 'Tự nhận diện']); abLang = lp.select; abLang.addEventListener('change', () => { S.abLang = abLang.value; }); abLangBox.replaceChildren(lp); });
     const voiceList = h('div', { role: 'radiogroup', 'aria-label': 'Giọng mặc định', style: 'display:flex;flex-direction:column;gap:2px' });
     const create = btn('Tạo sách nói', { cls: 'primary block' }), cprog = h('div'); const doneBox = h('div', { style: 'display:flex;flex-direction:column;gap:8px' });
-    const makeBox = h('div', { style: 'display:flex;flex-direction:column;gap:12px' }, h('div', { class: 'card' }, field('Tên sách', title), field('Tác giả', author), h('div', { class: 'grid2' }, field('Định dạng', fmt), field('Nghỉ giữa đoạn (ms)', gap)), h('div', { class: 'field' }, h('label', null, 'Ngôn ngữ đọc'), abLangBox)),
+    const makeBox = h('div', { style: 'display:flex;flex-direction:column;gap:12px' }, h('div', { class: 'card' }, field('Tên sách', title), field('Tác giả', author), h('div', { class: 'grid2' }, field('Định dạng', fmt), field('Nghỉ đoạn (ms)', gap)), h('div', { class: 'field' }, h('label', null, 'Ngôn ngữ đọc'), abLangBox)),
       h('div', { class: 'card' }, h('h3', null, 'Giọng mặc định'), voiceList), create, cprog);
     panel.append(tabs, makeBox, doneBox);
     function drawPanel() { makeBox.hidden = tab !== 'make'; doneBox.hidden = tab !== 'done'; if (tab === 'done') loadDone(); }
