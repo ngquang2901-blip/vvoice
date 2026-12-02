@@ -58,7 +58,7 @@ svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:var(--s
 /* icons with two drawings: angel (light) / fallen angel (dark) */
 /* voices: hooded figure with a spiked ring; drawn a little bigger (same box) so it reads at rail size.
    Hover: the ring turns (light) / shatters into shards (dark) */
-.rail a[data-k=voices] svg.ic,.rail a[data-k=speech] svg.ic,.rail a[data-k=dub] svg.ic,.rail a[data-k=audiobook] svg.ic,.rail a[data-k=transcribe] svg.ic{width:28px!important;height:28px!important;margin:-3px;overflow:visible}
+.rail a[data-k=voices] svg.ic,.rail a[data-k=speech] svg.ic,.rail a[data-k=dub] svg.ic,.rail a[data-k=audiobook] svg.ic,.rail a[data-k=transcribe] svg.ic,.rail a[data-k=settings] svg.ic{width:28px!important;height:28px!important;margin:-3px;overflow:visible}
 .vv-ring,.vv-shard{transform-box:view-box;transform-origin:12px 9.4px}
 .vv-shard{transition:transform .45s var(--ease-spring),opacity .45s}
 .rail a:hover .vv-ring{animation:vv-spin 5s linear infinite}
@@ -91,6 +91,11 @@ svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:var(--s
 .rail a:hover .vv-sr-thorn{animation:vv-spin 6s linear infinite}
 .rail a:hover .vv-sr-wf{stroke-dasharray:1;animation:vv-trace 1.6s linear infinite}
 @keyframes vv-trace{0%{stroke-dashoffset:1}55%{stroke-dashoffset:0}100%{stroke-dashoffset:-1}}
+/* ---- Cài đặt: cog (light) / thorn wheel (dark); turns on hover — smooth clockwise in light, heavier counter-clockwise in dark ---- */
+.vv-gear{transform-box:view-box;transform-origin:12px 12px;transition:rotate .4s}
+.rail a:hover .ic-l .vv-gear{animation:vv-spin 4s linear infinite}
+.rail a:hover .ic-d .vv-gear{animation:vv-spin-back 3s linear infinite}
+@keyframes vv-spin-back{to{rotate:-360deg}}
 /* used by the Sách nói runes too */
 @keyframes vv-flicker{0%,100%{opacity:1}30%{opacity:.25}45%{opacity:1}62%{opacity:.5}}
 
@@ -141,7 +146,7 @@ svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:var(--s
 .vv-drop{opacity:0}
 .rail a:hover .vv-drop{animation:vv-dripfall 1.2s ease-in infinite}
 @keyframes vv-dripfall{0%,55%{opacity:0;translate:0 0}60%{opacity:1}100%{opacity:0;translate:0 2.6px}}
-@media (prefers-reduced-motion:reduce){.rail a .vv-spark,.rail a:hover .vv-spark,.rail a:hover .vv-ember,.rail a:hover .vv-ring,.rail a:hover .vv-wave,.rail a:hover .vv-horn,.rail a:hover .vv-wing,.rail a:hover .vv-banner,.rail a:hover .vv-arm,.rail a:hover .vv-halo,.rail a:hover .vv-bar,.rail a:hover .vv-page,.rail a:hover .vv-note,.rail a:hover .vv-rune,.rail a:hover .vv-quill,.rail a:hover .vv-ink,.rail a:hover .vv-drip,.rail a:hover .vv-drop,.rail a:hover .vv-sr-rays,.rail a:hover .vv-sr-bar,.rail a:hover .vv-sr-thorn,.rail a:hover .vv-sr-wf{animation:none}.vv-shard,.vv-crk,.vv-half,.vv-cover,.vv-strap{transition:none}}
+@media (prefers-reduced-motion:reduce){.rail a .vv-spark,.rail a:hover .vv-spark,.rail a:hover .vv-ember,.rail a:hover .vv-ring,.rail a:hover .vv-wave,.rail a:hover .vv-horn,.rail a:hover .vv-wing,.rail a:hover .vv-banner,.rail a:hover .vv-arm,.rail a:hover .vv-halo,.rail a:hover .vv-bar,.rail a:hover .vv-page,.rail a:hover .vv-note,.rail a:hover .vv-rune,.rail a:hover .vv-quill,.rail a:hover .vv-ink,.rail a:hover .vv-drip,.rail a:hover .vv-drop,.rail a:hover .vv-sr-rays,.rail a:hover .vv-sr-bar,.rail a:hover .vv-sr-thorn,.rail a:hover .vv-sr-wf,.rail a:hover .vv-gear{animation:none}.vv-shard,.vv-crk,.vv-half,.vv-cover,.vv-strap{transition:none}}
 [data-theme=dark] svg .ic-l,:root:not([data-theme=dark]) svg .ic-d{display:none}
 
 /* ---------- frame: the top bar doubles as the window title bar ---------- */
