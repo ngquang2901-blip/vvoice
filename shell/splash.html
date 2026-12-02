@@ -42,7 +42,16 @@ button.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)
 :root:not([data-theme=dark]) .logo{filter:drop-shadow(0 0 10px #fff)}
 [data-theme=dark] button{border-radius:999px;text-transform:uppercase;letter-spacing:.06em;font-weight:800}
 .logo{width:46px;height:46px}
-@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+/* motion: logo breathes (light: glow, dark: slow flicker), text rises in, stars twinkle */
+@keyframes breathe{50%{transform:scale(1.06);filter:drop-shadow(0 0 16px #fff) drop-shadow(0 0 4px #fff)}}
+@keyframes flicker{0%,100%{opacity:1}46%{opacity:1}48%{opacity:.55}50%{opacity:1}53%{opacity:.75}55%{opacity:1}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+@keyframes twinkle{50%{opacity:.25;transform:scale(.8) rotate(20deg)}}
+:root:not([data-theme=dark]) .logo{animation:breathe 3.2s ease-in-out infinite}
+[data-theme=dark] .logo{animation:flicker 4s linear infinite}
+.wrap>*{animation:rise .6s cubic-bezier(.22,1,.36,1) backwards}.wrap>:nth-child(2){animation-delay:.08s}.wrap>:nth-child(3){animation-delay:.16s}.wrap>:nth-child(n+4){animation-delay:.24s}
+.star{animation:twinkle 3s ease-in-out infinite}.star.s{animation-delay:1.2s}
+@media (prefers-reduced-motion:reduce){.spin,.logo,.star,.wrap>*{animation:none!important}}
 </style></head>
 <body><div class="brand"><img class="logo" src="logo-dark.png" alt="">VVoice</div>
 <button class="close" title="Thoát" onclick="shell.quit()">✕</button>

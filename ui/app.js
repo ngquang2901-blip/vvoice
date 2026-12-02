@@ -52,8 +52,15 @@ const firstArray = (o, ...keys) => { if (Array.isArray(o)) return o; for (const 
 
 function toast(msg, type, onclick) {
   const t = h('div', { class: 'toast ' + (type || '') + (onclick ? ' click' : ''), role: 'status', onclick: onclick ? () => { t.remove(); onclick(); } : null }, msg);
-  $('#toasts').append(t); setTimeout(() => t.remove(), onclick ? 9000 : 4500);
+  $('#toasts').append(t); setTimeout(() => leave(t), onclick ? 9000 : 4500);
 }
+/* ---------- motion helpers (styles + timings per theme live in app.css; prefers-reduced-motion turns them off) ---------- */
+const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// staggered rise of an element's children (page change, settings section, voice detail)
+function enter(el) { if (!el) return; el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter'); clearTimeout(el.__enterT); el.__enterT = setTimeout(() => el.classList.remove('enter'), 1400); }
+// fade an element out before removing it
+function leave(el) { if (!el.isConnected) return; if (reduceMotion()) { el.remove(); return; } el.classList.add('leaving'); setTimeout(() => el.remove(), 260); }
+
 function modal(title, bodyNodes, actions, onclose) {
   const bg = h('div', { class: 'modal-bg', onmousedown: e => { if (e.target === bg) close(); } });
   const close = () => { bg.remove(); document.removeEventListener('keydown', esc); if (onclose) onclose(); };
@@ -308,7 +315,15 @@ function applyTheme() {
   const b = $('#themeBtn'); if (b) { b.replaceChildren(icon(t === 'dark' ? 'moon' : 'sun')); b.title = 'Giao diện: ' + THEME_VI[themeMode()] + ' (bấm để đổi)'; b.setAttribute('aria-label', b.title); }
   if (window.vc && window.vc.setTheme) { const cs = getComputedStyle(document.documentElement); window.vc.setTheme({ theme: t, color: cs.getPropertyValue('--bg').trim(), symbol: cs.getPropertyValue('--text').trim() }); }
 }
-function setTheme(mode) { localStorage.setItem('vv.theme', mode); applyTheme(); }
+function setTheme(mode, from) {
+  localStorage.setItem('vv.theme', mode);
+  if (!document.startViewTransition || reduceMotion()) { applyTheme(); return; }
+  const r = (from || $('#themeBtn')).getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const root = document.documentElement.style;
+  root.setProperty('--vt-x', x + 'px'); root.setProperty('--vt-y', y + 'px');
+  root.setProperty('--vt-r', Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 'px');
+  document.startViewTransition(() => applyTheme());
+}
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (themeMode() === 'system') applyTheme(); });
 
 /* ---------- health ---------- */
@@ -339,6 +354,15 @@ function buildRail() {
   for (const [k, label, ic] of NAV) r.append(h('a', { href: '#/' + k, 'data-k': k }, icon(ic, 22), h('span', null, label)));
   r.append(h('div', { class: 'sp' }), h('div', { id: 'dot', class: 'dot', role: 'img', 'aria-label': 'Trạng thái engine' }),
     h('a', { href: '#/settings', 'data-k': 'settings' }, icon('gear', 22), h('span', null, 'Cài đặt')));
+  r.prepend(h('div', { class: 'rail-ind', 'aria-hidden': 'true' }));
+  new ResizeObserver(() => moveRailInd(false)).observe(r);
+}
+// the highlight glides between rail items instead of jumping
+function moveRailInd(animate = true) {
+  const ind = $('.rail-ind'), a = $('#rail a.on'); if (!ind) return;
+  if (!a) { ind.style.opacity = '0'; return; }
+  ind.classList.toggle('glide', animate && ind.style.opacity === '1');
+  ind.style.transform = 'translateY(' + a.offsetTop + 'px)'; ind.style.height = a.offsetHeight + 'px'; ind.style.opacity = '1';
 }
 function route() {
   const k = (location.hash.match(/^#\/(\w+)/) || [])[1];
@@ -349,6 +373,7 @@ function route() {
   const panel = h('aside', { id: 'panel', class: 'panel', 'aria-label': 'Bảng bên' }), main = h('main', { id: 'main', class: 'main' });
   main.dataset.page = key; panel.hidden = !!pg.noPanel; $('.body').classList.toggle('nopanel', !!pg.noPanel);
   $('#panel').replaceWith(panel); $('#main').replaceWith(main);
+  moveRailInd(); enter(panel); enter(main);
   pg.mount(panel, main);
 }
 
@@ -389,7 +414,7 @@ PAGES.voices = {
         : [h('div', { class: 'empty' }, S.voices.length ? 'Không có giọng phù hợp' : 'Chưa có giọng nào. Hãy clone giọng đầu tiên.')]));
     }
     async function reload(selectId) { await loadVoices(); if (selectId !== undefined) S.voiceSel = selectId; drawList(); drawMain(); }
-    function drawMain() { main.replaceChildren(); const v = S.voices.find(x => x.id === S.voiceSel); if (v) detail(v); else tabsView(); }
+    function drawMain() { main.replaceChildren(); const v = S.voices.find(x => x.id === S.voiceSel); if (v) detail(v); else tabsView(); enter(main); }
 
     function detail(v) {
       const name = h('input', { type: 'text', value: v.name, 'aria-label': 'Tên giọng' });
@@ -439,7 +464,7 @@ PAGES.voices = {
           const id = r.headers.get('x-design-id'), seed = r.headers.get('x-seed'), url = URL.createObjectURL(await r.blob());
           const au = h('audio', { controls: true, src: url }), sv = btn('Lưu bản này', { cls: 'sm primary', icon: 'check' });
           sv.addEventListener('click', () => saveDesign(id, sv));
-          out.append(h('div', { class: 'card' }, h('div', { class: 'row', style: 'margin-bottom:6px' }, h('b', { class: 'grow' }, 'Bản ' + (k + 1)), h('span', { class: 'muted small' }, 'seed ' + seed), btn('Khóa seed', { cls: 'sm', onclick: () => lockSeed(seed) }), sv), au,
+          out.append(h('div', { class: 'card pop' }, h('div', { class: 'row', style: 'margin-bottom:6px' }, h('b', { class: 'grow' }, 'Bản ' + (k + 1)), h('span', { class: 'muted small' }, 'seed ' + seed), btn('Khóa seed', { cls: 'sm', onclick: () => lockSeed(seed) }), sv), au,
             h('div', { class: 'muted small', style: 'margin-top:6px' }, (+r.headers.get('x-audio-seconds') || 0).toFixed(1) + 's · tạo trong ' + (+r.headers.get('x-gen-time') || 0).toFixed(1) + 's')));
           if (k === 0) au.play().catch(() => {});
         }
@@ -555,7 +580,7 @@ PAGES.speech = {
             const body = { ...requestBody(), text: ta.value.trim(), params: variantParams(n) };
             const r = await api('/speech', { method: 'POST', json: body, raw: true }); const id = r.headers.get('x-take-id'), seed = r.headers.get('x-seed'); const url = URL.createObjectURL(await r.blob());
             const au = h('audio', { controls: true, src: url, 'aria-label': 'Kết quả ' + (k + 1) });
-            result.append(h('div', { class: 'card', style: 'margin-bottom:8px' }, n > 1 ? h('div', { class: 'lbl', style: 'margin-bottom:4px' }, 'Bản ' + (k + 1)) : null, au,
+            result.append(h('div', { class: 'card pop', style: 'margin-bottom:8px' }, n > 1 ? h('div', { class: 'lbl', style: 'margin-bottom:4px' }, 'Bản ' + (k + 1)) : null, au,
               h('div', { class: 'row', style: 'margin-top:8px' }, h('span', { class: 'muted small grow' }, (+r.headers.get('x-audio-seconds') || 0).toFixed(1) + 's âm thanh · tạo trong ' + (+r.headers.get('x-gen-time') || 0).toFixed(1) + 's · seed ' + seed),
                 btn('Khóa seed', { cls: 'sm', title: 'Lần sau đọc ra đúng giọng/nhịp này', onclick: () => lockSeed(seed) }),
                 h('a', { class: 'btn sm', href: url, download: 'giong-doc' + (id ? '-' + id : '') + '.wav' }, icon('dl'), 'Tải xuống'))));
@@ -794,7 +819,7 @@ PAGES.settings = {
   mount(panel, main) {
     const nav = h('nav', { class: 'setnav', 'aria-label': 'Mục cài đặt' }); panel.append(nav);
     const col = h('div', { class: 'setcol' }); main.append(col);
-    const drawNav = () => nav.replaceChildren(...SECS.map(([k, l]) => h('a', { href: '#/settings', role: 'button', tabindex: '0', class: k === S.setSec ? 'on' : '', onclick: () => { S.setSec = k; drawNav(); draw(); }, onkeydown: e => { if (e.key === 'Enter') e.currentTarget.click(); } }, l)));
+    const drawNav = () => nav.replaceChildren(...SECS.map(([k, l]) => h('a', { href: '#/settings', role: 'button', tabindex: '0', class: k === S.setSec ? 'on' : '', onclick: () => { S.setSec = k; drawNav(); draw().then(() => enter(col)); }, onkeydown: e => { if (e.key === 'Enter') e.currentTarget.click(); } }, l)));
     const patch = async (obj, msg) => { S.settings = await api('/settings', { method: 'PATCH', json: obj }); toast(msg || 'Đã lưu', 'ok'); return S.settings; };
     async function draw() {
       col.replaceChildren(); let st = S.settings;
@@ -908,7 +933,7 @@ async function checkUpdateQuietly() {
 
 /* ---------- boot ---------- */
 buildRail();
-$('#themeBtn').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+$('#themeBtn').addEventListener('click', e => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', e.currentTarget));
 applyTheme();
 $('#retry').addEventListener('click', () => refreshHealth().then(route));
 window.addEventListener('hashchange', route);
