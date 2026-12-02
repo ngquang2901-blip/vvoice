@@ -22,12 +22,12 @@ function h(tag, props, ...kids) {
   return e;
 }
 const P = {
-  voices: '<path d="M5 3.5h14v7.5a7 7 0 0 1-14 0z"/><path d="M8.3 8.8c.6-.6 1.6-.6 2.2 0M13.5 8.8c.6-.6 1.6-.6 2.2 0M9 14c1.8 1.5 4.2 1.5 6 0"/>',
-  speech: '<path d="M6.5 3.5C3.8 6.5 4.3 11.6 7.5 14v6h9v-6c3.2-2.4 3.7-7.5 1-10.5"/><path d="M6 8h12M10 8v12M12 8v12M14 8v12M6.5 20h11"/>',
-  dub: '<path d="M2.5 4.5h9.5v5.2a4.75 4.75 0 0 1-9.5 0z"/><path d="M12 9.5h9.5v5.2a4.75 4.75 0 0 1-9.5 0z"/><path d="M5 7.6h1.6M8.2 7.6h1.6M14.4 12.6h1.6M17.6 12.6h1.6M5.6 11c.9.8 2.4.8 3.3 0M15 16.6c.9-.8 2.4-.8 3.3 0"/>',
-  book: '<path d="M7 4h11.5a2 2 0 0 1 0 4H17v10a2 2 0 0 1-2 2H5.5a2 2 0 0 1 0-4H7z"/><path d="M5.5 16H15M10 9h4.5M10 12h4.5"/>',
-  mic: '<path d="M20 3.5C12.5 4.2 7.6 8.8 5.6 16.5L4.5 20.5"/><path d="M20 3.5c-.6 5.8-4.6 10.4-10.9 11.6M8.5 11.5h5.5M6.8 14.8"/>',
-  gear: '<path d="M3.5 5c0-1.2 1-1.8 2.2-1.8h12.6c1.2 0 2.2.6 2.2 1.8"/><circle cx="5" cy="5.6" r="1.3"/><circle cx="19" cy="5.6" r="1.3"/><path d="M6 7h12M7 7v11M10.3 7v11M13.7 7v11M17 7v11M5.5 18h13M4 20.5h16"/>',
+  voices: '<ellipse cx="12" cy="3.6" rx="4.6" ry="1.5"/><circle cx="12" cy="10" r="3.6"/><path d="M4.5 21c0-4 3.4-6.2 7.5-6.2s7.5 2.2 7.5 6.2"/>',
+  speech: '<path d="M4 10v4M8 6v12M12 3v18M16 8v8M20 11v2"/>',
+  dub: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>',
+  book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/>',
+  mic: '<path d="M20 3.5C12.5 4.2 7.6 8.8 5.6 16.5L4.5 20.5"/><path d="M20 3.5c-.6 5.8-4.6 10.4-10.9 11.6M8.5 11.5h5.5"/>',
+  gear: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   micro: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   play: '<path d="M7 4l13 8-13 8z"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="1"/>',
   dl: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
@@ -38,7 +38,7 @@ const P = {
   wand: '<path d="M4 20L15 9M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 12l.7 1.3L21 14l-1.3.7L19 16l-.7-1.3L17 14l1.3-.7z"/>',
   hash: '<path d="M5 9h14M5 15h14M10 4L8 20M16 4l-2 16"/>', pause: '<path d="M8 5v14M16 5v14"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
-  wave: '<path d="M3 12h2l2-6 4 12 3-9 2 3h5"/>', sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.3M12 19.2v2.3M2.5 12h2.3M19.2 12h2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>', moon: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/><path d="M16 4.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  wave: '<path d="M3 12h2l2-6 4 12 3-9 2 3h5"/>', sun: '<path d="M12 2.5c.7 6.2 3.3 8.8 9.5 9.5-6.2.7-8.8 3.3-9.5 9.5-.7-6.2-3.3-8.8-9.5-9.5 6.2-.7 8.8-3.3 9.5-9.5z"/>', moon: '<path d="M18.5 15.2A7.8 7.8 0 1 1 10.3 4a6.3 6.3 0 0 0 8.2 11.2z"/><path d="M18 3.5l.5 1.6 1.6.5-1.6.5-.5 1.6-.5-1.6-1.6-.5 1.6-.5z"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
 };
 const icon = (n, size) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic'); s.setAttribute('aria-hidden', 'true'); if (size) { s.style.width = s.style.height = size + 'px'; } s.innerHTML = P[n] || ''; return s; }; // P is a static, trusted table
 const btn = (label, o = {}) => h('button', { class: 'btn ' + (o.cls || ''), type: 'button', 'aria-label': o.aria || label || null, title: o.title || null, onclick: o.onclick, disabled: o.disabled }, o.icon ? icon(o.icon) : null, label);
@@ -311,7 +311,7 @@ const PAGES = {};
 const NAV = [['voices', 'Giọng nói', 'voices'], ['speech', 'Đọc văn bản', 'speech'], ['dub', 'Lồng tiếng', 'dub'], ['audiobook', 'Sách nói', 'book'], ['transcribe', 'Chép lời', 'mic']];
 function buildRail() {
   const r = $('#rail');
-  r.append(h('img', { class: 'logo', src: 'logo-gold.png', alt: 'VVoice', title: 'VVoice' }));
+  r.append(h('img', { class: 'logo', src: 'logo-dark.png', alt: 'VVoice', title: 'VVoice' }));
   for (const [k, label, ic] of NAV) r.append(h('a', { href: '#/' + k, 'data-k': k }, icon(ic, 22), h('span', null, label)));
   r.append(h('div', { class: 'sp' }), h('div', { id: 'dot', class: 'dot', role: 'img', 'aria-label': 'Trạng thái engine' }),
     h('a', { href: '#/settings', 'data-k': 'settings' }, icon('gear', 22), h('span', null, 'Cài đặt')));

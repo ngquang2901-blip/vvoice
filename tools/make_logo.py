@@ -5,7 +5,7 @@
 Outputs:
   ui/logo.png            white crown, transparent
   ui/logo-gold.png, shell/logo-gold.png   gilded crown (Greek theme: rail, splash; both light and dark)
-  build/icon.png         512 px app icon: gilded crown on a night-blue rounded tile with a gold rim
+  build/icon.png         512 px app icon: white crown on a black rounded tile with a light rim
   build/icon.ico         16-256 px Windows icon from the same tile
   build/logo-src/crown-black.png   black crown, transparent (light backgrounds)
 """
@@ -54,14 +54,14 @@ crown((0, 0, 0), 1024).save(os.path.join(ROOT, "build", "logo-src", "crown-black
 
 
 def tile(size):
-    """Night-blue rounded square with a gold rim and the gilded crown."""
+    """Black rounded square with a thin light rim and the white crown (monochrome angel theme)."""
     s = size * 4  # draw large, downscale: smooth corners
     bg = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     d = ImageDraw.Draw(bg)
     r = int(s * 0.22)
-    d.rounded_rectangle([0, 0, s - 1, s - 1], r, fill=(17, 24, 39, 255), outline=(196, 158, 78, 255), width=max(6, s // 48))
+    d.rounded_rectangle([0, 0, s - 1, s - 1], r, fill=(10, 10, 10, 255), outline=(220, 220, 214, 255), width=max(4, s // 64))
     pad = int(s * (0.10 if size >= 48 else 0.06))  # tiny sizes: crown as large as possible
-    c = gilded(s - 2 * pad)
+    c = crown((245, 244, 240), s - 2 * pad)
     if size <= 32:  # thicken the fine stipple so 16/32 px stay readable
         a = c.getchannel("A").filter(ImageFilter.MaxFilter(5 if size <= 16 else 3))
         c.putalpha(a)
