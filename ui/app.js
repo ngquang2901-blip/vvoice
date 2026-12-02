@@ -299,12 +299,8 @@ async function refreshHealth() {
     if (failCount >= 1) $('#offline').hidden = false;
   }
 }
-function renderTopRight() {
-  const hh = S.health; if (!hh) return;
-  $('#topright').replaceChildren(
-    h('span', { class: 'chip-top', title: 'Thiết bị tính toán' }, hh.device === 'cuda' ? 'GPU' : 'CPU'),
-    h('span', { class: 'chip-top', title: 'Trọng số OmniVoice là CC-BY-NC: chỉ dùng cá nhân, phi thương mại' }, 'Cá nhân · phi thương mại'));
-}
+// The title bar keeps only the theme button (next to the window buttons); GPU/CPU is on the status dot, the licence note in Settings.
+function renderTopRight() {}
 
 /* ---------- router ---------- */
 const PAGES = {};
@@ -781,7 +777,8 @@ PAGES.settings = {
         field('Giao diện', sel(Object.entries(THEME_VI), themeMode(), async v => setTheme(v), 'Giao diện')),
         field('Thiết bị tính toán', sel([['auto', 'Tự động'], ['cuda', 'GPU (CUDA)'], ['cpu', 'CPU']], st.device, v => patch({ device: v }), 'Thiết bị')),
         field('Chất lượng mặc định', sel([['fast', 'Nhanh'], ['balanced', 'Cân bằng'], ['quality', 'Chất lượng']], st.quality, v => patch({ quality: v }), 'Chất lượng')),
-        field('Model chép lời', sel([['large-v3', 'large-v3 (chính xác, nặng)'], ['small', 'small (nhanh, nhẹ)']], st.asr_model, v => patch({ asr_model: v }), 'Model chép lời'))));
+        field('Model chép lời', sel([['large-v3', 'large-v3 (chính xác, nặng)'], ['small', 'small (nhanh, nhẹ)']], st.asr_model, v => patch({ asr_model: v }), 'Model chép lời')),
+        h('p', { class: 'muted small', style: 'margin-top:4px' }, 'Bản cá nhân, phi thương mại: trọng số OmniVoice theo giấy phép CC-BY-NC.' + (S.health ? ' Đang chạy trên ' + (S.health.device === 'cuda' ? 'GPU' + (S.health.gpu ? ' (' + S.health.gpu.name + ')' : '') : 'CPU') + '.' : ''))));
       if (sec === 'models') await modelsSection();
       if (sec === 'ai') {
         const llm = st.llm || {};
