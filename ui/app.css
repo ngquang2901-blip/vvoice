@@ -58,7 +58,7 @@ svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:var(--s
 /* icons with two drawings: angel (light) / fallen angel (dark) */
 /* voices: hooded figure with a spiked ring; drawn a little bigger (same box) so it reads at rail size.
    Hover: the ring turns (light) / shatters into shards (dark) */
-.rail a[data-k=voices] svg.ic,.rail a[data-k=speech] svg.ic,.rail a[data-k=dub] svg.ic,.rail a[data-k=audiobook] svg.ic,.rail a[data-k=transcribe] svg.ic{width:26px!important;height:26px!important;margin:-2px;overflow:visible}
+.rail a[data-k=voices] svg.ic,.rail a[data-k=speech] svg.ic,.rail a[data-k=dub] svg.ic,.rail a[data-k=audiobook] svg.ic,.rail a[data-k=transcribe] svg.ic{width:28px!important;height:28px!important;margin:-3px;overflow:visible}
 .vv-ring,.vv-shard{transform-box:view-box;transform-origin:12px 9.4px}
 .vv-shard{transition:transform .45s var(--ease-spring),opacity .45s}
 .rail a:hover .vv-ring{animation:vv-spin 5s linear infinite}
@@ -68,13 +68,31 @@ svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:var(--s
 .rail a:hover .vv-shard.s1{transform:translate(.6px,-2.8px) rotate(10deg)}
 .rail a:hover .vv-shard.s2{transform:translate(2.8px,.4px) rotate(18deg)}
 .rail a:hover .vv-shard.s3{transform:translate(-2.4px,2px) rotate(-20deg)}
-/* speech: a herald horn. Hover: sound waves ripple out (light) / the cracked waves split and flicker while the thorned horn shakes (dark) */
-.vv-wave,.vv-horn{transform-box:view-box;transform-origin:12.6px 12px}
+/* Đọc văn bản / Lồng tiếng / Sách nói / Chép lời: detailed filled icons, hover animations differ per theme */
+/* ---- shared bits for the detailed rail icons ---- */
+.vv-spark,.vv-ember,.vv-wing,.vv-banner,.vv-horn,.vv-wave,.vv-arm,.vv-half,.vv-bar,.vv-halo,.vv-note,.vv-page,.vv-cover,.vv-strap,.vv-glow,.vv-quill,.vv-ink,.vv-drip,.vv-drop{transform-box:view-box}
+.vv-spark{animation:vv-twinkle 3.4s ease-in-out infinite}.vv-spark.s2{animation-delay:-1.7s}.vv-spark.s3{animation-delay:-.8s}
+@keyframes vv-twinkle{0%,100%{scale:1;opacity:1}50%{scale:.55;opacity:.55}}
+.rail a:hover .vv-spark{animation:vv-flare .9s ease-in-out infinite}
+@keyframes vv-flare{0%,100%{scale:.8;rotate:0deg}50%{scale:1.35;rotate:45deg}}
+.vv-ember{opacity:.75}
+.rail a:hover .vv-ember{animation:vv-rise 1.3s ease-out infinite}.rail a:hover .vv-ember.e2{animation-delay:.45s}.rail a:hover .vv-ember.e3{animation-delay:.9s}
+@keyframes vv-rise{0%{opacity:0;translate:0 2px}25%{opacity:1}100%{opacity:0;translate:.6px -4px}}
+
+/* ---- Đọc văn bản: winged herald trumpet with a banner ---- */
+.vv-horn{transform-origin:13.8px 12px}
+.vv-wave{transform-origin:13.8px 12px}
+.vv-wing{transform-origin:7.2px 9.6px}
+.vv-banner{transform-origin:6px 13.4px}
 .rail a:hover .ic-l .vv-wave{animation:vv-ripple 1.3s cubic-bezier(.2,.7,.3,1) infinite}
 .rail a:hover .ic-l .vv-wave.w2{animation-delay:.22s}
 .rail a:hover .ic-l .vv-horn{animation:vv-blow 1.3s ease-in-out infinite}
+.rail a:hover .ic-l .vv-wing{animation:vv-flap .65s ease-in-out infinite}
+.rail a:hover .ic-l .vv-banner{animation:vv-wave-flag 1.3s ease-in-out infinite}
 @keyframes vv-ripple{0%{opacity:0;transform:scale(.55)}35%{opacity:1}100%{opacity:0;transform:scale(1.3)}}
 @keyframes vv-blow{0%,100%{transform:none}20%{transform:translateX(-.8px) scale(1.04)}}
+@keyframes vv-flap{0%,100%{rotate:0deg}50%{rotate:-22deg}}
+@keyframes vv-wave-flag{0%,100%{skew:0 0deg}25%{skew:0 8deg}75%{skew:0 -8deg}}
 .vv-crk{transition:transform .35s var(--ease-spring)}
 .rail a:hover .ic-d .vv-crk.c0{transform:translate(.4px,-1.3px) rotate(-8deg)}
 .rail a:hover .ic-d .vv-crk.c1{transform:translateX(1.3px)}
@@ -82,46 +100,59 @@ svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:var(--s
 .rail a:hover .ic-d .vv-wave{animation:vv-flicker .9s steps(1) infinite}
 .rail a:hover .ic-d .vv-wave.w2{animation-delay:.15s}
 .rail a:hover .ic-d .vv-horn{animation:vv-shake .45s linear infinite}
+.rail a:hover .ic-d .vv-wing{animation:vv-flap .4s steps(2) infinite}
+.rail a:hover .ic-d .vv-banner{animation:vv-wave-flag .5s steps(3) infinite}
 @keyframes vv-flicker{0%,100%{opacity:1}30%{opacity:.25}45%{opacity:1}62%{opacity:.5}}
 @keyframes vv-shake{0%,100%{translate:0 0}25%{translate:-.4px .3px}50%{translate:.3px -.3px}75%{translate:-.2px -.2px}}
-/* Lồng tiếng / Sách nói / Chép lời */
-.vv-arm,.vv-half,.vv-page,.vv-cover,.vv-bray,.vv-glow,.vv-quill,.vv-ink,.vv-drop,.vv-clap{transform-box:view-box}
-/* Lồng tiếng: the clapper arm rests open; hover claps (light) / snaps and the cracked board splits (dark) */
-.vv-arm{transform-origin:3.4px 9.2px;rotate:-14deg}
+
+/* ---- Lồng tiếng: clapperboard with a voice equaliser; halo (light) / horns + cracked board (dark) ---- */
+.vv-arm{transform-origin:3.4px 10.4px;rotate:-14deg}
+.vv-halo{transform-origin:12px 3px}
 .rail a:hover .ic-l .vv-arm{animation:vv-clap 1s cubic-bezier(.5,0,.3,1) infinite}
 @keyframes vv-clap{0%,100%{rotate:-14deg}35%{rotate:-30deg}55%{rotate:0deg}62%{rotate:-4deg}70%{rotate:0deg}}
+.rail a:hover .ic-l .vv-halo{animation:vv-bob 1.6s ease-in-out infinite}
+@keyframes vv-bob{0%,100%{translate:0 0;scale:1}50%{translate:0 -1.2px;scale:1.08}}
+.rail a:hover .vv-bar{animation:vv-eq .8s ease-in-out infinite}
+.rail a:hover .vv-bar.b1{animation-delay:-.3s}.rail a:hover .vv-bar.b2{animation-delay:-.55s}.rail a:hover .vv-bar.b3{animation-delay:-.15s}.rail a:hover .vv-bar.b4{animation-delay:-.45s}
+@keyframes vv-eq{0%,100%{scale:1 1}50%{scale:1 .35}}
+.rail a:hover .ic-d .vv-bar{animation-timing-function:steps(2)}
 .rail a:hover .ic-d .vv-arm{animation:vv-snap .7s steps(1) infinite}
 @keyframes vv-snap{0%{rotate:-26deg}50%{rotate:0deg}}
 .vv-half{transition:translate .35s var(--ease-spring),rotate .35s var(--ease-spring);transform-origin:12px 16px}
-.rail a:hover .ic-d .vv-half.hl{translate:-1.3px .5px;rotate:-6deg}
-.rail a:hover .ic-d .vv-half.hr{translate:1.3px .5px;rotate:6deg}
-/* Sách nói: light = open book with rays, hover turns a page and the rays shine out; dark = closed grimoire, hover lifts the cover */
-.vv-page{transform-origin:12px 12px;opacity:0;stroke:var(--bg,#fff);stroke-width:.8}
+.rail a:hover .ic-d .vv-half.hl{translate:-1.2px .4px;rotate:-5deg}
+.rail a:hover .ic-d .vv-half.hr{translate:1.2px .4px;rotate:5deg}
+
+/* ---- Sách nói: open book singing notes (light) / chained grimoire with runes (dark) ---- */
+.vv-page{transform-origin:12px 12px;opacity:0}
 .rail a:hover .ic-l .vv-page{animation:vv-flip 1.6s cubic-bezier(.45,0,.3,1) infinite}
-@keyframes vv-flip{0%{opacity:1;scale:1 1}50%{scale:0 1}50.1%{scale:-0 1}100%{opacity:1;scale:-1 1}}
-.vv-bray{transform-origin:12px 8px}
-.rail a:hover .ic-l .vv-bray{animation:vv-shine 1.6s ease-in-out infinite}
-@keyframes vv-shine{0%,100%{opacity:1;scale:1}50%{opacity:.35;scale:1.25}}
+@keyframes vv-flip{0%{opacity:1;scale:1 1}50%{scale:0 1}100%{opacity:1;scale:-1 1}}
+.rail a:hover .vv-note{animation:vv-float 1.6s ease-out infinite}.rail a:hover .vv-note.n2{animation-delay:.8s}
+@keyframes vv-float{0%{opacity:0;translate:0 3px;rotate:-10deg}30%{opacity:1}100%{opacity:0;translate:1px -3px;rotate:12deg}}
 .vv-cover{transform-origin:5.4px 12px;transition:scale .45s var(--ease-spring),skew .45s var(--ease-spring)}
 .vv-glow{opacity:0;transition:opacity .3s}
+.vv-strap{transform-origin:19.8px 11.4px;transition:rotate .4s var(--ease-spring),opacity .3s}
 .rail a:hover .ic-d .vv-cover{scale:.62 1;skew:0 -10deg}
+.rail a:hover .ic-d .vv-strap{rotate:70deg;opacity:0}
 .rail a:hover .ic-d .vv-glow{opacity:1}
-.rail a:hover .ic-d .vv-glow+.vv-glow{animation:vv-flick .9s steps(1) infinite}
-@keyframes vv-flick{0%,100%{opacity:1}40%{opacity:.35}55%{opacity:1}75%{opacity:.6}}
-/* Chép lời: light = the quill writes a line; dark = the torn quill scratches a jagged line and drips ink */
-.vv-quill{transform-origin:4.3px 19.6px}
-.vv-ink{stroke-dasharray:24;stroke-dashoffset:0}
+.rail a:hover .ic-d .vv-rune{animation:vv-flicker .9s steps(1) infinite}
+
+/* ---- Chép lời: quill in an ink pot writes (light) / torn quill scratches, the cracked pot drips (dark) ---- */
+.vv-quill{transform-origin:5.2px 16.8px}
+.vv-ink{stroke-dasharray:28;stroke-dashoffset:0}
 .rail a:hover .ic-l .vv-quill{animation:vv-write 1.4s ease-in-out infinite}
-.rail a:hover .ic-l .vv-ink{animation:vv-draw 1.4s ease-in-out infinite}
-@keyframes vv-write{0%{translate:-1.2px 0;rotate:-6deg}50%{translate:1.2px 0;rotate:4deg}100%{translate:-1.2px 0;rotate:-6deg}}
-@keyframes vv-draw{0%{stroke-dashoffset:24}60%,100%{stroke-dashoffset:0}}
+.rail a:hover .vv-ink{animation:vv-draw 1.4s ease-in-out infinite}
+@keyframes vv-write{0%,100%{translate:0 0;rotate:0deg}30%{translate:.8px -2.2px;rotate:-8deg}65%{translate:1.6px -1.6px;rotate:6deg}}
+@keyframes vv-draw{0%{stroke-dashoffset:28}60%,100%{stroke-dashoffset:0}}
 .rail a:hover .ic-d .vv-quill{animation:vv-scratch .5s linear infinite}
-.rail a:hover .ic-d .vv-ink{animation:vv-draw 1s steps(6) infinite}
-@keyframes vv-scratch{0%,100%{translate:0 0;rotate:0deg}25%{translate:.8px -.4px;rotate:5deg}50%{translate:-.4px .3px;rotate:-3deg}75%{translate:.5px .2px;rotate:3deg}}
+.rail a:hover .ic-d .vv-ink{animation:vv-draw 1s steps(7) infinite}
+@keyframes vv-scratch{0%,100%{translate:0 0;rotate:0deg}25%{translate:.8px -.6px;rotate:5deg}50%{translate:-.4px .3px;rotate:-3deg}75%{translate:.5px -.2px;rotate:3deg}}
+.vv-drip{transform-origin:5px 21.4px}
+.rail a:hover .vv-drip{animation:vv-drip 1.2s ease-in infinite}.rail a:hover .vv-drip.d2{animation-delay:.5s}
+@keyframes vv-drip{0%,100%{scale:1 1}60%{scale:1 1.7}}
 .vv-drop{opacity:0}
-.rail a:hover .ic-d .vv-drop{animation:vv-dripfall 1s ease-in infinite}
-@keyframes vv-dripfall{0%{opacity:0;translate:0 0}20%{opacity:1}100%{opacity:0;translate:0 3.4px}}
-@media (prefers-reduced-motion:reduce){.rail a:hover .vv-ring,.rail a:hover .vv-wave,.rail a:hover .vv-horn,.rail a:hover .vv-arm,.rail a:hover .vv-page,.rail a:hover .vv-bray,.rail a:hover .vv-glow,.rail a:hover .vv-quill,.rail a:hover .vv-ink,.rail a:hover .vv-drop{animation:none}.vv-shard,.vv-crk,.vv-half,.vv-cover{transition:none}}
+.rail a:hover .vv-drop{animation:vv-dripfall 1.2s ease-in infinite}
+@keyframes vv-dripfall{0%,55%{opacity:0;translate:0 0}60%{opacity:1}100%{opacity:0;translate:0 2.6px}}
+@media (prefers-reduced-motion:reduce){.rail a .vv-spark,.rail a:hover .vv-spark,.rail a:hover .vv-ember,.rail a:hover .vv-ring,.rail a:hover .vv-wave,.rail a:hover .vv-horn,.rail a:hover .vv-wing,.rail a:hover .vv-banner,.rail a:hover .vv-arm,.rail a:hover .vv-halo,.rail a:hover .vv-bar,.rail a:hover .vv-page,.rail a:hover .vv-note,.rail a:hover .vv-rune,.rail a:hover .vv-quill,.rail a:hover .vv-ink,.rail a:hover .vv-drip,.rail a:hover .vv-drop{animation:none}.vv-shard,.vv-crk,.vv-half,.vv-cover,.vv-strap{transition:none}}
 [data-theme=dark] svg .ic-l,:root:not([data-theme=dark]) svg .ic-d{display:none}
 
 /* ---------- frame: the top bar doubles as the window title bar ---------- */
