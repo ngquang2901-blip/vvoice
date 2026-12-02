@@ -34,4 +34,4 @@ Không dùng VVoice cho kênh bật kiếm tiền, khách hàng hay bán lại. 
 Font đóng gói trong app: Plus Jakarta Sans và Cormorant Garamond (SIL OFL 1.1, xem `ui/fonts/OFL*.txt`).
 
 ## Giao diện
-Hai giao diện đơn sắc: Sáng = Angel (giấy trắng, mực đen), Tối = Fallen angel (nền đen, mực trắng); hạt in, sao bốn cánh, tiêu đề Anton. Đổi giao diện bằng nút mặt trời/mặt trăng trên thanh tiêu đề hoặc Cài đặt → Chung (Sáng / Tối / Theo Windows). Thanh tiêu đề Windows được thay bằng thanh trên cùng của app, cùng màu theo giao diện.
+Hai phong cách: Sáng = Angel (ngà sáng, tia sáng từ trên, viên bo tròn, tiêu đề Cormorant nghiêng, mục chọn sáng như hào quang); Tối = Fallen angel (nền đen hạt in, góc vuông sắc, khối đảo màu, tiêu đề Anton in hoa). Logo: con mắt gai (build/logo-src/eye-original.png, tạo lại bằng tools/make_logo.py). Đổi giao diện bằng nút mặt trời/mặt trăng trên thanh tiêu đề hoặc Cài đặt → Chung (Sáng / Tối / Theo Windows). Thanh tiêu đề Windows được thay bằng thanh trên cùng của app, cùng màu theo giao diện.
