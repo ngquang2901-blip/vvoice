@@ -58,7 +58,7 @@ svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:var(--s
 /* icons with two drawings: angel (light) / fallen angel (dark) */
 /* voices: hooded figure with a spiked ring; drawn a little bigger (same box) so it reads at rail size.
    Hover: the ring turns (light) / shatters into shards (dark) */
-.rail a[data-k=voices] svg.ic{width:26px!important;height:26px!important;margin:-2px;overflow:visible}
+.rail a[data-k=voices] svg.ic,.rail a[data-k=speech] svg.ic{width:26px!important;height:26px!important;margin:-2px;overflow:visible}
 .vv-ring,.vv-shard{transform-box:view-box;transform-origin:12px 9.4px}
 .vv-shard{transition:transform .45s var(--ease-spring),opacity .45s}
 .rail a:hover .vv-ring{animation:vv-spin 5s linear infinite}
@@ -68,7 +68,23 @@ svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:var(--s
 .rail a:hover .vv-shard.s1{transform:translate(.6px,-2.8px) rotate(10deg)}
 .rail a:hover .vv-shard.s2{transform:translate(2.8px,.4px) rotate(18deg)}
 .rail a:hover .vv-shard.s3{transform:translate(-2.4px,2px) rotate(-20deg)}
-@media (prefers-reduced-motion:reduce){.rail a:hover .vv-ring{animation:none}.vv-shard{transition:none}}
+/* speech: a herald horn. Hover: sound waves ripple out (light) / the cracked waves split and flicker while the thorned horn shakes (dark) */
+.vv-wave,.vv-horn{transform-box:view-box;transform-origin:12.6px 12px}
+.rail a:hover .ic-l .vv-wave{animation:vv-ripple 1.3s cubic-bezier(.2,.7,.3,1) infinite}
+.rail a:hover .ic-l .vv-wave.w2{animation-delay:.22s}
+.rail a:hover .ic-l .vv-horn{animation:vv-blow 1.3s ease-in-out infinite}
+@keyframes vv-ripple{0%{opacity:0;transform:scale(.55)}35%{opacity:1}100%{opacity:0;transform:scale(1.3)}}
+@keyframes vv-blow{0%,100%{transform:none}20%{transform:translateX(-.8px) scale(1.04)}}
+.vv-crk{transition:transform .35s var(--ease-spring)}
+.rail a:hover .ic-d .vv-crk.c0{transform:translate(.4px,-1.3px) rotate(-8deg)}
+.rail a:hover .ic-d .vv-crk.c1{transform:translateX(1.3px)}
+.rail a:hover .ic-d .vv-crk.c2{transform:translate(.4px,1.3px) rotate(8deg)}
+.rail a:hover .ic-d .vv-wave{animation:vv-flicker .9s steps(1) infinite}
+.rail a:hover .ic-d .vv-wave.w2{animation-delay:.15s}
+.rail a:hover .ic-d .vv-horn{animation:vv-shake .45s linear infinite}
+@keyframes vv-flicker{0%,100%{opacity:1}30%{opacity:.25}45%{opacity:1}62%{opacity:.5}}
+@keyframes vv-shake{0%,100%{translate:0 0}25%{translate:-.4px .3px}50%{translate:.3px -.3px}75%{translate:-.2px -.2px}}
+@media (prefers-reduced-motion:reduce){.rail a:hover .vv-ring,.rail a:hover .vv-wave,.rail a:hover .vv-horn{animation:none}.vv-shard,.vv-crk{transition:none}}
 [data-theme=dark] svg .ic-l,:root:not([data-theme=dark]) svg .ic-d{display:none}
 
 /* ---------- frame: the top bar doubles as the window title bar ---------- */
