@@ -44,9 +44,9 @@ def mark(color, size, alpha=ALPHA, thicken=0):
 
 
 for d in ("ui", "shell"):
-    # drawn at 2x the ~64 px display size with the hairlines thickened, or the hatching vanishes when shown small
-    mark((12, 12, 12), 136, thicken=3).save(os.path.join(ROOT, d, "logo-dark.png"))
-    mark((241, 240, 236), 136, thicken=3).save(os.path.join(ROOT, d, "logo.png"))
+    # 4x the 64 px display size, hairlines only slightly thickened: crisp on HiDPI, no smudged blobs
+    mark((12, 12, 12), 256, thicken=3).save(os.path.join(ROOT, d, "logo-dark.png"))
+    mark((241, 240, 236), 256, thicken=3).save(os.path.join(ROOT, d, "logo.png"))
 mark((12, 12, 12), 512).save(os.path.join(ROOT, "build", "logo-src", "eye-black-512.png"))
 
 

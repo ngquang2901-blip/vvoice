@@ -43,8 +43,9 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.5 var(--font);overflow:hidden;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-body{background:linear-gradient(var(--bg),var(--bg)) 0 0/100% 52px no-repeat,var(--glow),var(--bg)} /* flat title-bar strip = the OS caption buttons' colour */
-body::before{content:"";position:fixed;inset:52px 0 0 0;pointer-events:none;background:url(grain.svg) 0 0/240px 240px;opacity:var(--grain-op);filter:var(--grain-filter);mix-blend-mode:var(--grain-blend);z-index:0}
+/* title-bar strip stays flat (= the OS caption buttons' colour) and fades into the textured page: no hard seam through the logo */
+body{background:linear-gradient(var(--bg) 0 52px,transparent 150px),var(--glow),var(--bg)}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;-webkit-mask-image:linear-gradient(transparent 52px,#000 150px);mask-image:linear-gradient(transparent 52px,#000 150px);background:url(grain.svg) 0 0/240px 240px;opacity:var(--grain-op);filter:var(--grain-filter);mix-blend-mode:var(--grain-blend);z-index:0}
 #app{position:relative;z-index:1}
 [hidden]{display:none!important}
 h1,h2,h3,h4,p{margin:0}
@@ -204,9 +205,10 @@ code{font-family:ui-monospace,Consolas,monospace;background:var(--ink-soft);bord
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* ================= Angel (light): soft, luminous, airy ================= */
-[data-theme=light] body::after{content:"";position:fixed;inset:52px 0 0 0;pointer-events:none;z-index:0;
+[data-theme=light] body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
   background:repeating-conic-gradient(from 160deg at 50% -25%,rgba(255,255,255,0) 0deg 2.2deg,rgba(255,255,255,.75) 2.2deg 2.8deg,rgba(255,255,255,0) 2.8deg 5deg);
-  -webkit-mask-image:radial-gradient(75% 70% at 50% -5%,#000 0%,transparent 75%);mask-image:radial-gradient(75% 70% at 50% -5%,#000 0%,transparent 75%)}
+  -webkit-mask-image:radial-gradient(75% 70% at 50% -5%,#000 0%,transparent 75%),linear-gradient(transparent 52px,#000 150px);-webkit-mask-composite:source-in;
+  mask-image:radial-gradient(75% 70% at 50% -5%,#000 0%,transparent 75%),linear-gradient(transparent 52px,#000 150px);mask-composite:intersect}
 [data-theme=light] .topbar h1{font-weight:600;font-size:30px;font-style:italic;letter-spacing:.01em;text-transform:none}
 [data-theme=light] .topbar h1::before{width:13px;height:13px;margin-bottom:6px}
 [data-theme=light] .page-h{font-weight:600;font-size:40px;letter-spacing:0;text-transform:none}
