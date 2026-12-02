@@ -79,29 +79,20 @@ svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:var(--s
 .rail a:hover .vv-ember{animation:vv-rise 1.3s ease-out infinite}.rail a:hover .vv-ember.e2{animation-delay:.45s}.rail a:hover .vv-ember.e3{animation-delay:.9s}
 @keyframes vv-rise{0%{opacity:0;translate:0 2px}25%{opacity:1}100%{opacity:0;translate:.6px -4px}}
 
-/* ---- Đọc văn bản: a scroll read aloud. Light: scroll under a halo, lines light up as they are read, sound waves ripple out.
-   Dark: torn scroll with runes and a dripping wax seal; runes flicker, cracked waves split, embers rise ---- */
-.vv-scroll,.vv-txt,.vv-wing{transform-box:view-box}
-.vv-scroll{transform-origin:7.8px 12px}
-.rail a:hover .ic-l .vv-txt{animation:vv-read 1.5s ease-in-out infinite}
-.rail a:hover .vv-txt.t1{animation-delay:.2s}.rail a:hover .vv-txt.t2{animation-delay:.4s}.rail a:hover .vv-txt.t3{animation-delay:.6s}.rail a:hover .vv-txt.t4{animation-delay:.8s}
-@keyframes vv-read{0%,100%{opacity:.35}20%{opacity:1;translate:.5px 0}40%{opacity:.35;translate:0 0}}
-.rail a:hover .ic-l .vv-wave{animation:vv-ripple 1.3s cubic-bezier(.2,.7,.3,1) infinite}
-.rail a:hover .ic-l .vv-wave.w2{animation-delay:.18s}.rail a:hover .ic-l .vv-wave.w3{animation-delay:.36s}
-@keyframes vv-ripple{0%{opacity:0;transform:scale(.55)}35%{opacity:1}100%{opacity:0;transform:scale(1.25)}}
-.rail a:hover .ic-l .vv-halo{animation:vv-bob 1.5s ease-in-out infinite}
-.rail a:hover .ic-l .vv-scroll{animation:vv-hover-float 1.5s ease-in-out infinite}
-@keyframes vv-hover-float{0%,100%{translate:0 0}50%{translate:0 -.7px}}
-.vv-crk{transition:transform .35s var(--ease-spring)}
-.rail a:hover .ic-d .vv-crk.c0{transform:translate(.4px,-1.2px) rotate(-8deg)}
-.rail a:hover .ic-d .vv-crk.c1{transform:translateX(1.2px)}
-.rail a:hover .ic-d .vv-crk.c2{transform:translate(.4px,1.2px) rotate(8deg)}
-.rail a:hover .ic-d .vv-wave{animation:vv-flicker .9s steps(1) infinite}
-.rail a:hover .ic-d .vv-wave.w2{animation-delay:.15s}.rail a:hover .ic-d .vv-wave.w3{animation-delay:.3s}
-.rail a:hover .ic-d .vv-txt{animation:vv-flicker .8s steps(1) infinite}
-.rail a:hover .ic-d .vv-scroll{animation:vv-shake .45s linear infinite}
+/* ---- Đọc văn bản: a voice wave inside a ring.
+   Light: halo ring with four rays; hover: the rays turn slowly while the bars sway.
+   Dark: thorn ring (like Giọng nói); hover: the ring turns and the jagged wave is traced like a heart monitor ---- */
+.vv-sr-rays,.vv-sr-thorn,.vv-sr-bar,.vv-sr-wf{transform-box:view-box}
+.vv-sr-rays,.vv-sr-thorn{transform-origin:12px 12px}
+.rail a:hover .vv-sr-rays{animation:vv-spin 6s linear infinite}
+.rail a:hover .vv-sr-bar{animation:vv-sway 1.6s ease-in-out infinite}
+.rail a:hover .vv-sr-bar.b1{animation-delay:-.4s}.rail a:hover .vv-sr-bar.b2{animation-delay:-.8s}.rail a:hover .vv-sr-bar.b3{animation-delay:-1.2s}
+@keyframes vv-sway{0%,100%{scale:1 1}50%{scale:1 .35}}
+.rail a:hover .vv-sr-thorn{animation:vv-spin 6s linear infinite}
+.rail a:hover .vv-sr-wf{stroke-dasharray:1;animation:vv-trace 1.6s linear infinite}
+@keyframes vv-trace{0%{stroke-dashoffset:1}55%{stroke-dashoffset:0}100%{stroke-dashoffset:-1}}
+/* used by the Sách nói runes too */
 @keyframes vv-flicker{0%,100%{opacity:1}30%{opacity:.25}45%{opacity:1}62%{opacity:.5}}
-@keyframes vv-shake{0%,100%{translate:0 0}25%{translate:-.4px .3px}50%{translate:.3px -.3px}75%{translate:-.2px -.2px}}
 
 /* ---- Lồng tiếng: clapperboard with a voice equaliser; halo (light) / horns + cracked board (dark) ---- */
 .vv-arm{transform-origin:3.4px 10.4px;rotate:-14deg}
@@ -150,7 +141,7 @@ svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:var(--s
 .vv-drop{opacity:0}
 .rail a:hover .vv-drop{animation:vv-dripfall 1.2s ease-in infinite}
 @keyframes vv-dripfall{0%,55%{opacity:0;translate:0 0}60%{opacity:1}100%{opacity:0;translate:0 2.6px}}
-@media (prefers-reduced-motion:reduce){.rail a .vv-spark,.rail a:hover .vv-spark,.rail a:hover .vv-ember,.rail a:hover .vv-ring,.rail a:hover .vv-wave,.rail a:hover .vv-horn,.rail a:hover .vv-wing,.rail a:hover .vv-banner,.rail a:hover .vv-arm,.rail a:hover .vv-halo,.rail a:hover .vv-bar,.rail a:hover .vv-page,.rail a:hover .vv-note,.rail a:hover .vv-rune,.rail a:hover .vv-quill,.rail a:hover .vv-ink,.rail a:hover .vv-drip,.rail a:hover .vv-drop,.rail a:hover .vv-txt,.rail a:hover .vv-scroll{animation:none}.vv-shard,.vv-crk,.vv-half,.vv-cover,.vv-strap{transition:none}}
+@media (prefers-reduced-motion:reduce){.rail a .vv-spark,.rail a:hover .vv-spark,.rail a:hover .vv-ember,.rail a:hover .vv-ring,.rail a:hover .vv-wave,.rail a:hover .vv-horn,.rail a:hover .vv-wing,.rail a:hover .vv-banner,.rail a:hover .vv-arm,.rail a:hover .vv-halo,.rail a:hover .vv-bar,.rail a:hover .vv-page,.rail a:hover .vv-note,.rail a:hover .vv-rune,.rail a:hover .vv-quill,.rail a:hover .vv-ink,.rail a:hover .vv-drip,.rail a:hover .vv-drop,.rail a:hover .vv-sr-rays,.rail a:hover .vv-sr-bar,.rail a:hover .vv-sr-thorn,.rail a:hover .vv-sr-wf{animation:none}.vv-shard,.vv-crk,.vv-half,.vv-cover,.vv-strap{transition:none}}
 [data-theme=dark] svg .ic-l,:root:not([data-theme=dark]) svg .ic-d{display:none}
 
 /* ---------- frame: the top bar doubles as the window title bar ---------- */
