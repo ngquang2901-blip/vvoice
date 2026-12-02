@@ -108,6 +108,35 @@ try:
         return ", ".join(out)
     step("OmniVoice: tự động / thiết kế ngay / seed / ngôn ngữ hiếm / đọc số", omni_modes)
 
+    def seed_and_batch():
+        c, h, b1 = req("POST", "/speech", {"text": "Thử lại đúng như cũ.", "voice": v["id"], "language": "vi"}); assert c == 200; made["takes"].append(h["x-take-id"])
+        seed = int(h["x-seed"]); t = ok(*req("GET", "/takes")[::2])["takes"][0]; assert t["seed"] == seed, t
+        c, h, b2 = req("POST", "/speech", {"text": "Thử lại đúng như cũ.", "voice": v["id"], "language": "vi", "params": {"seed": seed}}); made["takes"].append(h["x-take-id"])
+        assert b1 == b2, "seed ghi lại không cho ra đúng bản cũ"
+        import io, zipfile
+        r = job(ok(*req("POST", "/speech/batch", {"lines": ["Dòng một.", "", "Dòng hai [laughter].", "Dòng ba."], "voice": "auto", "language": "vi"})[::2]))
+        c, _, z = req("GET", r["download"]); assert c == 200
+        names = zipfile.ZipFile(io.BytesIO(z)).namelist(); assert len([n for n in names if n.endswith(".wav")]) == 3 and "danh-sach.tsv" in names, names
+        assert ok(*req("GET", "/batches")[::2])["batches"][0]["id"] == r["id"]
+        assert req("DELETE", f"/batches/{r['id']}")[0] == 200
+        return f"seed {seed} tái tạo giống hệt; zip {names[:2]}…"
+    step("seed ghi theo bản + mỗi dòng một file (zip)", seed_and_batch)
+
+    def importing():
+        L = ok(*req("GET", "/import/voices")[::2]); src = {x["id"]: x for x in L["sources"]}
+        cand = [x for x in src["voiceclone"]["voices"] if not x["imported"]] + [x for x in src["voicestudio"]["voices"] if not x["imported"]]
+        if not cand: return f"không có giọng mới để nhập ({len(src['voiceclone']['voices'])} + {len(src['voicestudio']['voices'])} giọng nguồn)"
+        keys = [x["key"] for x in cand if x["key"].startswith("voiceclone:")][:1] + [x["key"] for x in cand if x["key"].startswith("voicestudio:")][:1]
+        r = job(ok(*req("POST", "/import/voices", {"keys": keys})[::2]))
+        for x in r["imported"]: made["voices"].append(x["id"])
+        assert r["imported"], r
+        again = ok(*req("GET", "/import/voices")[::2]); seen = {x["key"]: x["imported"] for s_ in again["sources"] for x in s_["voices"]}
+        assert all(seen[x["key"]] for x in r["imported"]), "không đánh dấu đã nhập"
+        c, _, b = req("POST", "/speech", {"text": "Giọng nhập từ app khác.", "voice": r["imported"][0]["id"], "language": "vi"}); assert c == 200
+        made["takes"].append(ok(*req("GET", "/takes")[::2])["takes"][0]["id"])
+        return f"nhập {[x['name'] for x in r['imported']]}, lỗi {r['failed']}"
+    step("nhập giọng từ VoiceClone Studio / VoiceStudio", importing)
+
     def transcribe():
         r = job(ok(*req("POST", "/transcriptions", {"language": "vi"}, {"file": ("speech.wav", open(os.path.join(OUT, "speech.wav"), "rb").read())})[::2]))
         made["transcriptions"].append(r["id"])

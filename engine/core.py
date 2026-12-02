@@ -9,7 +9,7 @@ from jobs import JobError
 VERSION = "1.0.0"
 SR = 24000
 DATA = os.environ.get("VC_DATA") or os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "VVoice")
-D = {k: os.path.join(DATA, k) for k in ("voices", "takes", "transcriptions", "dub", "audiobooks", "designs", "models")}
+D = {k: os.path.join(DATA, k) for k in ("voices", "takes", "transcriptions", "dub", "audiobooks", "designs", "models", "batches")}
 for d in D.values(): os.makedirs(d, exist_ok=True)
 HF_CACHE = os.path.join(D["models"], "hf")
 os.environ.setdefault("HF_HUB_CACHE", HF_CACHE)

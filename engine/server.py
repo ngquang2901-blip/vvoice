@@ -3,7 +3,7 @@
 Run: python -m uvicorn server:app --app-dir engine --host 127.0.0.1 --port 3920
 Env: VC_DATA (data dir), VC_PORT, VC_PARENT_PID (exit when the desktop shell dies), VC_FFMPEG/VC_FFPROBE.
 """
-import json, os, re, shutil, tempfile, threading, time, uuid
+import json, os, random, re, shutil, sqlite3, tempfile, threading, time, uuid, zipfile
 
 import numpy as np
 import soundfile as sf
@@ -18,7 +18,7 @@ from textplan import chunk_text, fit_plan, parse_book, plan_book
 app = FastAPI(title="VVoice engine", version=core.VERSION)
 # The UI is loaded from file:// in Electron (origin "null"); only this machine can reach 127.0.0.1.
 app.add_middleware(CORSMiddleware, allow_origins=["null", "http://127.0.0.1:3920", "http://localhost:3920"], allow_origin_regex=r"http://127\.0\.0\.1:\d+",
-                   allow_methods=["*"], allow_headers=["*"], expose_headers=["x-take-id", "x-audio-seconds", "x-gen-time", "x-design-id"])
+                   allow_methods=["*"], allow_headers=["*"], expose_headers=["x-take-id", "x-audio-seconds", "x-gen-time", "x-design-id", "x-seed"])
 
 
 def err(status, code, message):
@@ -234,26 +234,37 @@ def voice_delete(vid: str):
     voice_detail(vid); core.forget_voice(vid); shutil.rmtree(os.path.join(D["voices"], vid)); return {"ok": True}
 
 
+def with_seed(params):
+    """Params with a seed: the caller's, or a fresh random one. Recorded with the take so it can be made again."""
+    p = core.clean_params(params)
+    if "seed" not in p: p["seed"] = random.randrange(1, 2**31)
+    return p
+
+
 @app.post("/design/preview")
 def design_preview(body: dict = Body(...)):
     text = (body.get("text") or "").strip()[:600]; instruct = (body.get("instruct") or "").strip()
     if not text: err(400, "empty", "Nhập câu để nghe thử")
-    t0 = time.time()
-    try: a = core.generate(text, None, instruct=instruct or None, language=body.get("language") or None, params=body.get("params"))
+    t0 = time.time(); params = with_seed(body.get("params"))
+    try: a = core.generate(text, None, instruct=instruct or None, language=body.get("language") or None, params=params)
     finally: core.release_cache()
     did = new_id(); sf.write(os.path.join(D["designs"], did + ".wav"), a, SR)
-    core.write_json(os.path.join(D["designs"], did + ".json"), {"instruct": instruct, "text": text, "language": body.get("language") or None})
-    for f in sorted(os.listdir(D["designs"]))[:-40]: os.remove(os.path.join(D["designs"], f))  # keep the last previews only
+    core.write_json(os.path.join(D["designs"], did + ".json"), {"instruct": instruct, "text": text, "language": body.get("language") or None, "seed": params["seed"]})
+    keep = sorted((os.path.join(D["designs"], f) for f in os.listdir(D["designs"])), key=os.path.getmtime)
+    for f in keep[:-60]: os.remove(f)  # keep the last 30 previews (wav + json) only
     return Response(core.wav_bytes(a), media_type="audio/wav",
-                    headers={"x-design-id": did, "x-audio-seconds": f"{len(a) / SR:.2f}", "x-gen-time": f"{time.time() - t0:.2f}"})
+                    headers={"x-design-id": did, "x-audio-seconds": f"{len(a) / SR:.2f}", "x-gen-time": f"{time.time() - t0:.2f}", "x-seed": str(params["seed"])})
 
 
 @app.post("/design/save")
 def design_save(body: dict = Body(...)):
     did = safe_id(body.get("design_id")); meta = core.read_json(os.path.join(D["designs"], did + ".json"))
     if not meta: err(404, "not_found", "Bản nghe thử đã hết hạn, bấm Nghe thử lại")
-    return make_voice(body.get("name") or "Giọng thiết kế", os.path.join(D["designs"], did + ".wav"), "design",
-                      meta["text"], meta.get("language"), instruct=meta["instruct"])
+    v = make_voice(body.get("name") or "Giọng thiết kế", os.path.join(D["designs"], did + ".wav"), "design",
+                   meta["text"], meta.get("language"), instruct=meta["instruct"])
+    if meta.get("seed") is not None:
+        v["seed"] = meta["seed"]; core.write_json(voice_file(v["id"]), v)
+    return v
 
 
 # ---------- speech ----------
@@ -266,22 +277,158 @@ def do_speech(text, voice_key, language=None, speed=None, quality=None, instruct
     if not text: err(400, "empty", "Chưa có chữ để đọc")
     if len(text) > 20000: err(400, "too_long", "Văn bản quá dài (tối đa 20.000 ký tự); dùng Sách nói cho văn bản dài")
     instruct = (instruct or "").strip() or None
-    v = None if voice_key in AUTO_VOICES else get_voice(voice_key); t0 = time.time()
+    v = None if voice_key in AUTO_VOICES else get_voice(voice_key); t0 = time.time(); params = with_seed(params)
     a = core.speak(text, v, language or None, speed, quality, instruct=None if v else instruct, params=params)
     tid = new_id(); dt = time.time() - t0
     sf.write(os.path.join(D["takes"], tid + ".wav"), a, SR)
     vname = v["name"] if v else ("Thiết kế: " + instruct if instruct else "Tự động")
     core.write_json(os.path.join(D["takes"], tid + ".json"), {"id": tid, "text": text, "voice": v["id"] if v else None, "voice_name": vname,
-                    "instruct": None if v else instruct, "params": core.clean_params(params),
+                    "instruct": None if v else instruct, "params": params, "seed": params["seed"], "speed": speed, "quality": quality,
                     "language": language, "seconds": round(len(a) / SR, 2), "gen_time": round(dt, 2), "created": time.time()})
     return Response(core.wav_bytes(a), media_type="audio/wav",
-                    headers={"x-take-id": tid, "x-audio-seconds": f"{len(a) / SR:.2f}", "x-gen-time": f"{dt:.2f}"})
+                    headers={"x-take-id": tid, "x-audio-seconds": f"{len(a) / SR:.2f}", "x-gen-time": f"{dt:.2f}", "x-seed": str(params["seed"])})
 
 
 @app.post("/speech")
 def speech(body: dict = Body(...)):
     sp = body.get("speed"); sp = min(2.0, max(0.5, float(sp))) if sp else None
     return do_speech(body.get("text"), body.get("voice"), body.get("language"), sp, body.get("quality"), body.get("instruct"), body.get("params"))
+
+
+def _slug(t, n=40):
+    t = re.sub(r"\[[^\]]*\]", "", t)
+    t = re.sub(r"[^\w]+", "-", t, flags=re.UNICODE).strip("-").lower()
+    return (t[:n].rstrip("-") or "dong")
+
+
+def _batch_job(job, body):
+    lines = [l.strip() for l in (body.get("lines") or []) if l and l.strip()]
+    voice_key = body.get("voice"); instruct = (body.get("instruct") or "").strip() or None
+    v = None if voice_key in AUTO_VOICES else get_voice(voice_key); params = with_seed(body.get("params"))
+    sp = body.get("speed"); sp = min(2.0, max(0.5, float(sp))) if sp else None
+    job.update(0.02, f"Đang đọc {len(lines)} dòng…")
+    # every line is one short clip: same batching as dubbing (4 lines per model call)
+    clips = core.generate_many(lines, v, instruct=None if v else instruct, language=body.get("language") or None, speed=sp,
+                               quality=body.get("quality"), params=params,
+                               progress=lambda f: job.update(0.02 + 0.9 * f, f"Đang đọc dòng {round(f * len(lines))}/{len(lines)}…"))
+    core.release_cache()
+    bid = new_id(); out = os.path.join(D["batches"], bid + ".zip"); rows = ["file\tseconds\ttext"]
+    job.update(0.95, "Đang đóng gói zip…")
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for i, (t, a) in enumerate(zip(lines, clips), 1):
+            name = f"{i:03d}_{_slug(t)}.wav"; z.writestr(name, core.wav_bytes(a)); rows.append(f"{name}\t{len(a) / SR:.2f}\t{t}")
+        z.writestr("danh-sach.tsv", "\n".join(rows) + "\n")
+    rec = {"id": bid, "lines": len(lines), "seconds": round(sum(len(a) for a in clips) / SR, 2), "voice_name": v["name"] if v else ("Thiết kế: " + instruct if instruct else "Tự động"),
+           "seed": params["seed"], "created": time.time(), "download": f"/batches/{bid}/download", "first": lines[0][:80]}
+    core.write_json(os.path.join(D["batches"], bid + ".json"), rec)
+    return rec
+
+
+@app.post("/speech/batch")
+def speech_batch(body: dict = Body(...)):
+    """Each non-empty line -> its own wav, all in one zip (+ danh-sach.tsv). For scripts that need clip per line."""
+    lines = [l for l in (body.get("lines") or []) if isinstance(l, str) and l.strip()]
+    if not lines: err(400, "empty", "Chưa có dòng nào để đọc")
+    if len(lines) > 500: err(400, "too_many", "Tối đa 500 dòng mỗi lần")
+    if any(len(l) > 600 for l in lines): err(400, "too_long", "Mỗi dòng tối đa 600 ký tự (dòng dài hãy tách ra)")
+    if body.get("voice") not in AUTO_VOICES: get_voice(body.get("voice"))
+    return jobs.start("speech_batch", _batch_job, {**body, "lines": lines})
+
+
+@app.get("/batches")
+def batch_list():
+    items = [core.read_json(os.path.join(D["batches"], f)) for f in os.listdir(D["batches"]) if f.endswith(".json")]
+    return {"batches": sorted([i for i in items if i], key=lambda i: i["created"], reverse=True)}
+
+
+@app.get("/batches/{bid}/download")
+def batch_download(bid: str):
+    p = os.path.join(D["batches"], safe_id(bid) + ".zip")
+    if not os.path.exists(p): err(404, "not_found", "Không còn gói này")
+    return FileResponse(p, media_type="application/zip", filename=f"vvoice-{bid}.zip")
+
+
+@app.delete("/batches/{bid}")
+def batch_delete(bid: str):
+    for ext in (".zip", ".json"):
+        p = os.path.join(D["batches"], safe_id(bid) + ext)
+        if os.path.exists(p): os.remove(p)
+    return {"ok": True}
+
+
+# ---------- import voices from VoiceClone Studio / VoiceStudio (read-only on their side) ----------
+VCS_VOICES = os.path.join(os.environ.get("APPDATA", ""), "VoiceCloneStudio", "voices")
+VS_DATA = os.path.join(os.environ.get("APPDATA", ""), "OmniVoice")
+_LANG_BY_NAME = {e.lower(): c for c, e in core.ALL_LANG_EN.items()}
+
+
+def _vs_lang(x):
+    x = (x or "").strip().lower()
+    return x if core.lang_ok(x) else _LANG_BY_NAME.get(x)
+
+
+def _import_sources():
+    have = {v.get("imported_from") for v in all_voices(True) if v.get("imported_from")}
+    vcs = []
+    if os.path.isdir(VCS_VOICES):
+        for d in sorted(os.listdir(VCS_VOICES)):
+            v = core.read_json(os.path.join(VCS_VOICES, d, "voice.json"))
+            if v and os.path.exists(os.path.join(VCS_VOICES, d, "ref.wav")):
+                key = "voiceclone:" + d
+                vcs.append({"key": key, "name": v.get("name") or d, "language": v.get("language"), "kind": v.get("kind"), "seconds": v.get("seconds"), "imported": key in have})
+    vs = []
+    db_path = os.path.join(VS_DATA, "omnivoice.db")
+    if os.path.exists(db_path):
+        try:
+            db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)  # never write to VoiceStudio's database
+            rows = db.execute("select id, name, ref_text, language, kind, is_demo from voice_profiles order by created_at").fetchall(); db.close()
+        except sqlite3.Error: rows = []
+        for vid, name, ref_text, lang, kind, demo in rows:
+            wav = next((os.path.join(VS_DATA, "voices", f) for f in (f"{vid}.wav", f"{vid}_gallery.wav") if os.path.exists(os.path.join(VS_DATA, "voices", f))), None)
+            if demo or not wav or "_preview" in (name or ""): continue
+            key = "voicestudio:" + vid
+            vs.append({"key": key, "name": name or vid, "language": _vs_lang(lang), "kind": kind, "imported": key in have,
+                       "_wav": wav, "_ref_text": (ref_text or "").strip()})
+    return {"voiceclone": vcs, "voicestudio": vs}
+
+
+@app.get("/import/voices")
+def import_list():
+    src = _import_sources()
+    strip = lambda xs: [{k: v for k, v in x.items() if not k.startswith("_")} for x in xs]  # noqa: E731
+    return {"sources": [{"id": "voiceclone", "name": "VoiceClone Studio", "path": VCS_VOICES, "voices": strip(src["voiceclone"])},
+                        {"id": "voicestudio", "name": "VoiceStudio", "path": VS_DATA, "voices": strip(src["voicestudio"])}]}
+
+
+def _import_job(job, keys):
+    src = _import_sources(); by = {x["key"]: x for xs in src.values() for x in xs}
+    done, failed = [], []
+    for n, key in enumerate(keys):
+        x = by.get(key)
+        if not x: failed.append({"key": key, "message": "Không còn giọng này ở app nguồn"}); continue
+        if x["imported"]: continue
+        job.update(n / max(1, len(keys)), f"Đang nhập {x['name']}…")
+        try:
+            if key.startswith("voiceclone:"):
+                # same model and format: copy the folder, keeping the encoded prompt (no re-encoding)
+                vid = new_id(); dst = os.path.join(D["voices"], vid)
+                shutil.copytree(os.path.join(VCS_VOICES, key.split(":", 1)[1]), dst)
+                v = core.read_json(os.path.join(dst, "voice.json"))
+                v.update(id=vid, imported_from=key, created=time.time()); core.write_json(os.path.join(dst, "voice.json"), v)
+            else:
+                v = make_voice(x["name"], x["_wav"], "clone", x["_ref_text"] or None, x["language"])
+                v["imported_from"] = key; core.write_json(voice_file(v["id"]), v)
+            done.append({"key": key, "id": v["id"], "name": v["name"]})
+        except JobError as e:
+            failed.append({"key": key, "name": x["name"], "message": e.message})
+    return {"imported": done, "failed": failed}
+
+
+@app.post("/import/voices")
+def import_voices(body: dict = Body(...)):
+    keys = [k for k in (body.get("keys") or []) if isinstance(k, str) and re.fullmatch(r"(voiceclone|voicestudio):[\w-]{4,40}", k)]
+    if not keys: err(400, "empty", "Chưa chọn giọng nào")
+    return jobs.start("import_voices", _import_job, keys)
 
 
 @app.post("/v1/audio/speech")
