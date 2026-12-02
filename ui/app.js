@@ -320,7 +320,17 @@ const themeMode = () => localStorage.getItem('vv.theme') || 'system';
 function applyTheme() {
   const t = window.vvTheme ? window.vvTheme.pick() : 'light';
   document.documentElement.dataset.theme = t;
-  const b = $('#themeBtn'); if (b) { b.replaceChildren(icon(t === 'dark' ? 'moon' : 'sun')); b.title = 'Giao diện: ' + THEME_VI[themeMode()] + ' (bấm để đổi)'; b.setAttribute('aria-label', b.title); }
+  const b = $('#themeBtn');
+  if (b) {
+    // Quang's drawn sun / dripping moon, in layers (ui/theme-icons, tools/make_theme_icons.py) so they can move separately
+    const kind = t === 'dark' ? 'moon' : 'sun', prev = b.firstElementChild;
+    if (!prev || !prev.classList.contains(kind)) {
+      const ic = h('span', { class: 'tb-ic ' + kind + (prev ? ' swap' : ''), 'aria-hidden': 'true' }, h('i', { class: 'l1' }), h('i', { class: 'l2' }));
+      if (kind === 'moon') ic.append(h('i', { class: 'tb-drop' }));
+      b.replaceChildren(ic);
+    }
+    b.title = 'Giao diện: ' + THEME_VI[themeMode()] + ' (bấm để đổi)'; b.setAttribute('aria-label', b.title);
+  }
   if (window.vc && window.vc.setTheme) { const cs = getComputedStyle(document.documentElement); window.vc.setTheme({ theme: t, color: cs.getPropertyValue('--bg').trim(), symbol: cs.getPropertyValue('--text').trim() }); }
 }
 function setTheme(mode, from) {
