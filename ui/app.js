@@ -812,8 +812,7 @@ PAGES.transcribe = {
 };
 
 /* ================= Cài đặt ================= */
-const SECS = [['general', 'Chung'], ['update', 'Cập nhật'], ['omni', 'Cách đọc (OmniVoice)'], ['models', 'Model'], ['ai', 'Dịch bằng AI'], ['storage', 'Bộ nhớ'], ['about', 'Giới thiệu']];
-const ATTR = 'Built with Higgs Materials licensed from Boson AI USA, Inc., Copyright Boson AI USA, Inc., All Rights Reserved and Meta Llama 3 licensed under the Meta Llama 3 Community License, Copyright Meta Platforms, Inc., All Right Reserved. based on Meta Llama 3';
+const SECS = [['general', 'Chung'], ['update', 'Cập nhật'], ['omni', 'Cách đọc (OmniVoice)'], ['models', 'Model'], ['ai', 'Dịch bằng AI'], ['storage', 'Bộ nhớ']];
 PAGES.settings = {
   title: 'Cài đặt',
   mount(panel, main) {
@@ -873,9 +872,6 @@ PAGES.settings = {
       if (sec === 'storage') col.append(h('div', { class: 'card' }, h('div', { class: 'lbl' }, 'Thư mục dữ liệu'), h('p', { style: 'word-break:break-all;margin:4px 0 12px' }, st.data_dir || ''),
         h('div', { class: 'row wrap' }, window.vc && window.vc.showItemInFolder ? btn('Mở thư mục', { icon: 'folder', onclick: () => window.vc.showItemInFolder(st.data_dir) }) : null, btn('Giải phóng bộ nhớ GPU', { onclick: e => busy(e.currentTarget, async () => { await api('/model/unload', { method: 'POST' }); toast('Đã giải phóng model khỏi GPU', 'ok'); }) }))));
       if (sec === 'update') col.append(updateCard());
-      if (sec === 'about') col.append(h('div', { class: 'card' }, h('p', null, 'VVoice · phiên bản ' + ((S.health && S.health.version) || '?') + (window.vc && window.vc.version ? ' (ứng dụng ' + window.vc.version + ')' : '')),
-          h('p', { class: 'muted', style: 'margin-top:8px' }, 'Bản cá nhân, phi thương mại: trọng số OmniVoice là CC-BY-NC. Không dùng cho việc kiếm tiền (kênh bật kiếm tiền, khách hàng, bán lại). Chỉ clone giọng khi có sự đồng ý của chủ giọng.')),
-        h('div', { class: 'card' }, h('h3', null, 'Ghi công'), h('p', { class: 'attr' }, ATTR), h('p', { class: 'attr', style: 'margin-top:10px' }, 'OmniVoice (k2-fsa; mã nguồn Apache-2.0, trọng số model CC-BY-NC — chỉ dùng phi thương mại) · faster-whisper (MIT) · Demucs (MIT) · Argos Translate (MIT) · FFmpeg (LGPL)')));
     }
     async function modelsSection() {
       let m; try { m = await api('/models'); } catch (e) { toast(e.message, 'err'); return; }
