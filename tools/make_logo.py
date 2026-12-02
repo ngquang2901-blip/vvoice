@@ -61,9 +61,8 @@ def tile(size):
     return bg.resize((size, size), Image.LANCZOS)
 
 
-tile(512).save(os.path.join(ROOT, "build", "icon.png"))
+# the app icon itself (build/icon.png/.ico) now comes from tools/make_app_icon.py (star + hands); the eye tile stays as a preview only
 sizes = [16, 24, 32, 48, 64, 128, 256]
-tile(256).save(os.path.join(ROOT, "build", "icon.ico"), sizes=[(n, n) for n in sizes], append_images=[tile(n) for n in sizes[:-1]])
 sheet = Image.new("RGBA", (sum(sizes) + 10 * len(sizes), 270), (200, 200, 200, 255))
 x = 5
 for n in sizes:
