@@ -1,13 +1,13 @@
 """End-to-end check of a running engine against docs/API.md. Stdlib only.
 
-    VC_TEST_KEY=<licence key> python tools/e2e.py [base_url]
-Uses sample media from ../analysis/probe (sample.wav, source.mp4). Cleans up what it creates.
+    python tools/e2e.py [base_url]
+Uses sample media from VV_PROBE (default ../Voiceclone/analysis/probe: gen/sample.wav, dub/source.mp4). Cleans up what it creates.
 """
 import json, os, sys, time, uuid, urllib.error, urllib.request
 
-B = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:3910"
+B = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:3920"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROBE = os.path.join(ROOT, "..", "analysis", "probe")
+PROBE = os.environ.get("VV_PROBE") or os.path.join(ROOT, "..", "Voiceclone", "analysis", "probe")
 SAMPLE, VIDEO = os.path.join(PROBE, "gen", "sample.wav"), os.path.join(PROBE, "dub", "source.mp4")
 OUT = os.path.join(ROOT, "test-out"); os.makedirs(OUT, exist_ok=True)
 
@@ -52,10 +52,10 @@ def step(name, fn):
 
 made = {"voices": [], "dub": [], "audiobooks": [], "takes": [], "transcriptions": []}
 try:
-    req("DELETE", "/license")
-    c, _, b = req("POST", "/speech", {"text": "x", "voice": "x"}); assert c == 402, (c, b); print("[OK] không key -> 402")
-    c, _, b = req("POST", "/license", {"key": "abc.def"}); assert c == 400, (c, b); print("[OK] key rác -> 400")
-    lic = ok(*req("POST", "/license", {"key": os.environ["VC_TEST_KEY"]})[::2]); print("[OK] kích hoạt key:", lic["license"]["sub"])
+    hh = ok(*req("GET", "/health")[::2]); assert hh["app"] == "VVoice" and "licensed" not in hh, hh; print("[OK] health:", hh["device"], hh["version"])
+    c, _, b = req("POST", "/license", {"key": "x"}); assert c in (404, 405), c; print("[OK] không còn license")
+    L = ok(*req("GET", "/languages")[::2]); assert L["count"] > 600, L["count"]; print("[OK] ngôn ngữ:", L["count"])
+    A = ok(*req("GET", "/design/attributes")[::2]); assert len(A["groups"]) == 6 and "[laughter]" in A["tags"]; print("[OK] thuộc tính thiết kế:", [g["id"] for g in A["groups"]])
 
     def models():
         m = ok(*req("GET", "/models")[::2])
@@ -87,6 +87,26 @@ try:
         made["takes"].append(ok(*req("GET", "/takes")[::2])["takes"][0]["id"])
         return f"{h['x-audio-seconds']} s audio / {h['x-gen-time']} s"
     step("đọc văn bản + lịch sử", speech)
+
+    def omni_modes():
+        out = []
+        c, h, b = req("POST", "/speech", {"text": "Hello! [laughter] This voice was picked by the model itself.", "voice": "auto", "language": "en"})
+        assert c == 200 and b[:4] == b"RIFF", (c, b[:300]); made["takes"].append(h["x-take-id"]); out.append(f"tự động {h['x-audio-seconds']}s")
+        c, h, b = req("POST", "/speech", {"text": "Good evening, and welcome to the late news.", "voice": "auto", "instruct": "male, elderly, low pitch, british accent", "language": "en"})
+        assert c == 200, (c, b[:300]); made["takes"].append(h["x-take-id"]); out.append(f"thiết kế ngay {h['x-audio-seconds']}s")
+        t = ok(*req("GET", "/takes")[::2])["takes"][0]; assert t["voice_name"].startswith("Thiết kế") and t["instruct"], t
+        same = []
+        for _ in range(2):
+            c, h, b = req("POST", "/speech", {"text": "Một hai ba bốn năm.", "voice": v["id"], "language": "vi", "params": {"seed": 1234, "num_step": 16, "guidance_scale": 2.5}})
+            assert c == 200, (c, b[:300]); made["takes"].append(h["x-take-id"]); same.append(b)
+        out.append("seed lặp lại " + ("giống hệt" if same[0] == same[1] else "KHÁC"))
+        for code, text in [("yue", "你好，今日天氣好好。"), ("sw", "Habari ya asubuhi, karibu sana."), ("th", "สวัสดีครับ ยินดีต้อนรับ")]:
+            c, h, b = req("POST", "/speech", {"text": text, "voice": "auto", "language": code}); assert c == 200, (code, c, b[:300])
+            made["takes"].append(h["x-take-id"]); open(os.path.join(OUT, f"lang-{code}.wav"), "wb").write(b); out.append(f"{code} {h['x-audio-seconds']}s")
+        c, _, b = req("POST", "/speech", {"text": "Có 2026 người.", "voice": v["id"], "language": "vi", "params": {"normalize_numbers": True}})
+        assert c == 200; made["takes"].append(ok(*req("GET", "/takes")[::2])["takes"][0]["id"])
+        return ", ".join(out)
+    step("OmniVoice: tự động / thiết kế ngay / seed / ngôn ngữ hiếm / đọc số", omni_modes)
 
     def transcribe():
         r = job(ok(*req("POST", "/transcriptions", {"language": "vi"}, {"file": ("speech.wav", open(os.path.join(OUT, "speech.wav"), "rb").read())})[::2]))

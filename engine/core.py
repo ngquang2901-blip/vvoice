@@ -106,7 +106,7 @@ def clean_params(p):
     return out
 
 
-_NUM_RE = re.compile(r"(?<![\w\[])(\d{1,3}(?:[.,]\d{3})+|\d+)(?:([.,])(\d+))?(?![\w\]])")
+_NUM_RE = re.compile(r"(?<![A-Za-z0-9_\[])(\d{1,3}(?:[.,]\d{3})+|\d+)(?:([.,])(\d+))?(?![A-Za-z0-9_\]])")  # ASCII lookarounds: 2026年 still matches
 _N2W_LANG = {"zh": None, "yue": None}  # num2words has no Chinese: leave digits to the model
 _POINT = {"vi": "phẩy", "fr": "virgule", "de": "Komma", "es": "coma", "it": "virgola", "pt": "vírgula", "ru": "запятая", "id": "koma"}
 
@@ -383,9 +383,9 @@ ASR_NEED_MB = 2200  # Whisper large-v3 int8_float16 load (~1.5 GB) + batched dec
 BATCH = 4  # measured on a 6 GB RTX 3060: 4 lines per call is 1.9x faster than one at a time (+360 MB); 8 is no faster
 
 
-def generate(text, voice=None, instruct=None, language=None, speed=None, duration=None, quality=None):
-    """One line. voice = voice dict (clone) or None with instruct (design)."""
-    return generate_many([text], voice, instruct, language, speed, [duration], quality)[0]
+def generate(text, voice=None, instruct=None, language=None, speed=None, duration=None, quality=None, params=None):
+    """One line. voice = voice dict (clone), or None with instruct (design), or None without instruct (auto voice)."""
+    return generate_many([text], voice, instruct, language, speed, [duration], quality, params=params)[0]
 
 
 LEN_BIAS = 1.07  # real clips (and duration=… requests) came out 4-12 % longer than the model's estimate, 4 lines measured
@@ -400,23 +400,28 @@ def natural_seconds(texts, voice):
         return [m._estimate_target_tokens(t, p.ref_text, n) / fr * LEN_BIAS for t in texts]
 
 
-def generate_many(texts, voice=None, instruct=None, language=None, speed=None, durations=None, quality=None, progress=None):
+def generate_many(texts, voice=None, instruct=None, language=None, speed=None, durations=None, quality=None, progress=None, params=None):
     """Several lines with one voice, BATCH per model call (the reference prompt is shared, so batching saves most
-    of the per-call cost). durations: per-line target seconds or None. Returns cleaned float32 arrays in order."""
+    of the per-call cost). durations: per-line target seconds or None. Returns cleaned float32 arrays in order.
+    params: OmniVoice generation fields (num_step, guidance_scale, t_shift, temperatures, denoise...), seed,
+    normalize_numbers; see clean_params()."""
     from textplan import guess_language
     from audioclean import clean
-    steps = QUALITY_STEPS.get(quality or settings()["quality"], 32)
+    params = clean_params(params)
+    seed = params.pop("seed", None); norm = params.pop("normalize_numbers", False)
+    steps = params.pop("num_step", None) or QUALITY_STEPS.get(quality or settings()["quality"], 32)
+    langs0 = [language or guess_language(t) for t in texts]
+    if norm: texts = [normalize_numbers(t, l) for t, l in zip(texts, langs0)]
     # batch lines of similar length together: every row in a call is padded to the longest one
     order = sorted(range(len(texts)), key=lambda k: len(texts[k]))
     durations = durations or [None] * len(texts)
-    texts, durations = [texts[k] for k in order], [durations[k] for k in order]
-    langs = [language or guess_language(t) for t in texts]
+    texts, durations, langs = [texts[k] for k in order], [durations[k] for k in order], [langs0[k] for k in order]
     out, i, size = [], 0, BATCH
     with gpu:  # first import of omnivoice also happens here: two threads importing it at once broke the package import
         make_room(TTS_WORK_MB, keep="tts")
         m = tts_model()
         from omnivoice.models.omnivoice import OmniVoiceGenerationConfig
-        kw = {"generation_config": OmniVoiceGenerationConfig(num_step=steps)}
+        kw = {"generation_config": OmniVoiceGenerationConfig(num_step=steps, **params)}
         if voice: kw["voice_clone_prompt"] = voice_prompt(voice)
         elif instruct: kw["instruct"] = instruct
         if speed and abs(speed - 1) > 0.01 and not any(durations): kw["speed"] = speed
@@ -424,6 +429,9 @@ def generate_many(texts, voice=None, instruct=None, language=None, speed=None, d
             j = min(len(texts), i + size)
             part = {"duration": durations[i:j]} if any(durations[i:j]) else {}
             if any(langs[i:j]): part["language"] = langs[i:j]
+            if seed is not None:  # same seed + same text + same settings -> the same take
+                import torch
+                torch.manual_seed(seed + i)
             try:
                 res = m.generate(text=texts[i:j], **kw, **part)
             except ValueError as e:  # bad instruct items come back as ValueError with the valid list
@@ -442,12 +450,12 @@ def generate_many(texts, voice=None, instruct=None, language=None, speed=None, d
     return back
 
 
-def speak(text, voice, language=None, speed=None, quality=None, progress=None, gap_ms=120):
+def speak(text, voice, language=None, speed=None, quality=None, progress=None, gap_ms=120, instruct=None, params=None):
     from textplan import chunk_text
     chunks = chunk_text(text)
     if not chunks: raise JobError("empty", "Chưa có chữ để đọc")
     gap = np.zeros(int(SR * gap_ms / 1000), np.float32); parts = []
-    try: clips = generate_many(chunks, voice, language=language, speed=speed, quality=quality, progress=progress)
+    try: clips = generate_many(chunks, voice, instruct=instruct, language=language, speed=speed, quality=quality, progress=progress, params=params)
     finally: release_cache()
     for c in clips: parts += [c, gap]
     return np.concatenate(parts[:-1])

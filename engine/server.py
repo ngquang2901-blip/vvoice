@@ -1,6 +1,6 @@
-"""VoiceClone Studio engine (HTTP API). Contract: ../docs/API.md
+"""VVoice engine (HTTP API) — personal, non-commercial OmniVoice studio. Contract: ../docs/API.md
 
-Run: python -m uvicorn server:app --app-dir engine --host 127.0.0.1 --port 3910
+Run: python -m uvicorn server:app --app-dir engine --host 127.0.0.1 --port 3920
 Env: VC_DATA (data dir), VC_PORT, VC_PARENT_PID (exit when the desktop shell dies), VC_FFMPEG/VC_FFPROBE.
 """
 import json, os, re, shutil, tempfile, threading, time, uuid
@@ -12,13 +12,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 
 import audioclean, core, jobs
-import license as lic
 from core import D, SR, JobError
 from textplan import chunk_text, fit_plan, parse_book, plan_book
 
-app = FastAPI(title="VoiceClone Studio engine", version=core.VERSION)
+app = FastAPI(title="VVoice engine", version=core.VERSION)
 # The UI is loaded from file:// in Electron (origin "null"); only this machine can reach 127.0.0.1.
-app.add_middleware(CORSMiddleware, allow_origins=["null", "http://127.0.0.1:3910", "http://localhost:3910"], allow_origin_regex=r"http://127\.0\.0\.1:\d+",
+app.add_middleware(CORSMiddleware, allow_origins=["null", "http://127.0.0.1:3920", "http://localhost:3920"], allow_origin_regex=r"http://127\.0\.0\.1:\d+",
                    allow_methods=["*"], allow_headers=["*"], expose_headers=["x-take-id", "x-audio-seconds", "x-gen-time", "x-design-id"])
 
 
@@ -56,32 +55,6 @@ async def save_upload(up: UploadFile, dest_noext):
     return path
 
 
-# ---------- licence ----------
-def licence():
-    try: return lic.verify(open(core.LICENSE_FILE, encoding="ascii").read())
-    except (OSError, ValueError): return None
-
-
-def need(feature):
-    p = licence()
-    if not p: err(402, "license_required", "Cần license key để dùng tính năng này")
-    if feature not in p.get("features", []): err(402, "feature_not_licensed", f"License hiện tại không gồm tính năng này ({feature})")
-
-
-@app.post("/license")
-def set_licence(key: str = Body(..., embed=True)):
-    try: p = lic.verify(key)
-    except ValueError as e: err(400, "invalid_key", str(e).capitalize())
-    open(core.LICENSE_FILE, "w", encoding="ascii").write(key.strip())
-    return {"ok": True, "license": p}
-
-
-@app.delete("/license")
-def clear_licence():
-    if os.path.exists(core.LICENSE_FILE): os.remove(core.LICENSE_FILE)
-    return {"ok": True}
-
-
 # ---------- system ----------
 @app.get("/health")
 def health():
@@ -90,8 +63,8 @@ def health():
     if torch.cuda.is_available():
         free, total = torch.cuda.mem_get_info()
         g = {"name": torch.cuda.get_device_name(0), "free_mb": free // 2**20, "total_mb": total // 2**20, **core.vram()}
-    dev = core.device(); p = licence()
-    return {"status": "ok", "version": core.VERSION, "device": dev, "gpu": g, "licensed": bool(p), "license": p, "machine_id": lic.machine_id(),
+    dev = core.device()
+    return {"status": "ok", "app": "VVoice", "edition": "personal-noncommercial", "version": core.VERSION, "device": dev, "gpu": g,
             "models_ready": core.models_ready(), **core.loaded(),
             "warning": None if dev == "cuda" else "Đang chạy bằng CPU (không có GPU NVIDIA hoặc đã chọn CPU): tạo giọng chậm hơn nhiều lần"}
 
@@ -135,8 +108,21 @@ def unload():
 
 @app.get("/languages")
 def languages():
-    l = [{"code": c, "name": n} for c, n, _ in core.LANGS]
-    return {"tts": l, "translation": l}
+    """tts: every OmniVoice language (common ones first, with Vietnamese names); translation: any of them works
+    with the AI translator, Argos only has packs for some."""
+    common = [{"code": c, "name": n, "common": True} for c, n, _ in core.LANGS]
+    seen = {c for c, _, _ in core.LANGS}
+    rest = sorted(({"code": c, "name": f"{e} ({c})"} for c, e in core.ALL_LANG_EN.items() if c not in seen), key=lambda x: x["name"])
+    return {"tts": common + rest, "translation": common + rest, "count": len(common) + len(rest)}
+
+
+@app.get("/design/attributes")
+def design_attrs():
+    """Voice-design attribute groups the installed OmniVoice accepts (gender, age, pitch, style, accent, dialect)."""
+    return {"groups": core.design_attributes(),
+            "tags": ["[laughter]", "[sigh]", "[confirmation-en]", "[question-en]", "[question-ah]", "[question-oh]", "[question-ei]",
+                     "[question-yi]", "[surprise-ah]", "[surprise-oh]", "[surprise-wa]", "[surprise-yo]", "[dissatisfaction-hnn]"],
+            "params": {k: {"min": lo, "max": hi, "type": t.__name__} for k, (lo, hi, t) in core.GEN_LIMITS.items()}}
 
 
 @app.get("/jobs")
@@ -165,7 +151,7 @@ def model_download(mid: str):
 @app.post("/translation/packs")
 def pack_install(body: dict = Body(...)):
     src, dst = body.get("from"), body.get("to")
-    if src not in core.LANG_NAME or dst not in core.LANG_NAME: err(400, "bad_request", "Ngôn ngữ không hợp lệ")
+    if not core.lang_ok(src) or not core.lang_ok(dst): err(400, "bad_request", "Ngôn ngữ không hợp lệ")
     return jobs.start("translation_pack", core.install_argos, src, dst, lane="io")
 
 
@@ -216,7 +202,6 @@ def list_voices():
 
 @app.post("/voices")
 async def create_voice(name: str = Form(...), audio: UploadFile = File(...), ref_text: str | None = Form(None), language: str | None = Form(None)):
-    need("clone")
     with tempfile.TemporaryDirectory() as t:
         src = await save_upload(audio, os.path.join(t, "src"))
         return make_voice(name, src, "clone", ref_text, language or None)
@@ -251,14 +236,13 @@ def voice_delete(vid: str):
 
 @app.post("/design/preview")
 def design_preview(body: dict = Body(...)):
-    need("clone")
     text = (body.get("text") or "").strip()[:600]; instruct = (body.get("instruct") or "").strip()
     if not text: err(400, "empty", "Nhập câu để nghe thử")
     t0 = time.time()
-    try: a = core.generate(text, None, instruct=instruct or None, language=body.get("language"))
+    try: a = core.generate(text, None, instruct=instruct or None, language=body.get("language") or None, params=body.get("params"))
     finally: core.release_cache()
     did = new_id(); sf.write(os.path.join(D["designs"], did + ".wav"), a, SR)
-    core.write_json(os.path.join(D["designs"], did + ".json"), {"instruct": instruct, "text": text, "language": body.get("language")})
+    core.write_json(os.path.join(D["designs"], did + ".json"), {"instruct": instruct, "text": text, "language": body.get("language") or None})
     for f in sorted(os.listdir(D["designs"]))[:-40]: os.remove(os.path.join(D["designs"], f))  # keep the last previews only
     return Response(core.wav_bytes(a), media_type="audio/wav",
                     headers={"x-design-id": did, "x-audio-seconds": f"{len(a) / SR:.2f}", "x-gen-time": f"{time.time() - t0:.2f}"})
@@ -266,7 +250,6 @@ def design_preview(body: dict = Body(...)):
 
 @app.post("/design/save")
 def design_save(body: dict = Body(...)):
-    need("clone")
     did = safe_id(body.get("design_id")); meta = core.read_json(os.path.join(D["designs"], did + ".json"))
     if not meta: err(404, "not_found", "Bản nghe thử đã hết hạn, bấm Nghe thử lại")
     return make_voice(body.get("name") or "Giọng thiết kế", os.path.join(D["designs"], did + ".wav"), "design",
@@ -274,16 +257,22 @@ def design_save(body: dict = Body(...)):
 
 
 # ---------- speech ----------
-def do_speech(text, voice_key, language=None, speed=None, quality=None):
-    need("tts")
+AUTO_VOICES = ("", "auto", None)
+
+
+def do_speech(text, voice_key, language=None, speed=None, quality=None, instruct=None, params=None):
+    """voice_key: a saved voice (id or name) -> clone; "auto"/empty -> OmniVoice picks a voice, or designs one from instruct."""
     text = (text or "").strip()
     if not text: err(400, "empty", "Chưa có chữ để đọc")
     if len(text) > 20000: err(400, "too_long", "Văn bản quá dài (tối đa 20.000 ký tự); dùng Sách nói cho văn bản dài")
-    v = get_voice(voice_key); t0 = time.time()
-    a = core.speak(text, v, language or None, speed, quality)
+    instruct = (instruct or "").strip() or None
+    v = None if voice_key in AUTO_VOICES else get_voice(voice_key); t0 = time.time()
+    a = core.speak(text, v, language or None, speed, quality, instruct=None if v else instruct, params=params)
     tid = new_id(); dt = time.time() - t0
     sf.write(os.path.join(D["takes"], tid + ".wav"), a, SR)
-    core.write_json(os.path.join(D["takes"], tid + ".json"), {"id": tid, "text": text, "voice": v["id"], "voice_name": v["name"],
+    vname = v["name"] if v else ("Thiết kế: " + instruct if instruct else "Tự động")
+    core.write_json(os.path.join(D["takes"], tid + ".json"), {"id": tid, "text": text, "voice": v["id"] if v else None, "voice_name": vname,
+                    "instruct": None if v else instruct, "params": core.clean_params(params),
                     "language": language, "seconds": round(len(a) / SR, 2), "gen_time": round(dt, 2), "created": time.time()})
     return Response(core.wav_bytes(a), media_type="audio/wav",
                     headers={"x-take-id": tid, "x-audio-seconds": f"{len(a) / SR:.2f}", "x-gen-time": f"{dt:.2f}"})
@@ -291,13 +280,13 @@ def do_speech(text, voice_key, language=None, speed=None, quality=None):
 
 @app.post("/speech")
 def speech(body: dict = Body(...)):
-    sp = body.get("speed"); sp = min(1.4, max(0.7, float(sp))) if sp else None
-    return do_speech(body.get("text"), body.get("voice"), body.get("language"), sp, body.get("quality"))
+    sp = body.get("speed"); sp = min(2.0, max(0.5, float(sp))) if sp else None
+    return do_speech(body.get("text"), body.get("voice"), body.get("language"), sp, body.get("quality"), body.get("instruct"), body.get("params"))
 
 
 @app.post("/v1/audio/speech")
 def openai_speech(body: dict = Body(...)):
-    return do_speech(body.get("input"), body.get("voice"), body.get("language"), body.get("speed"))
+    return do_speech(body.get("input"), body.get("voice"), body.get("language"), body.get("speed"), instruct=body.get("instructions"))
 
 
 @app.get("/v1/audio/voices")
@@ -343,7 +332,6 @@ def _transcribe_job(job, path, name, language):
 
 @app.post("/transcriptions")
 async def transcription_create(file: UploadFile = File(...), language: str | None = Form(None)):
-    need("tts")
     t = tempfile.mkdtemp(dir=D["transcriptions"]); path = await save_upload(file, os.path.join(t, "in"))
     core.probe(path)
     return jobs.start("transcription", _transcribe_job, path, file.filename or "audio", language or None)
@@ -394,7 +382,6 @@ def transcription_delete(tid: str):
 
 @app.post("/v1/audio/transcriptions")
 async def openai_transcribe(file: UploadFile = File(...), language: str | None = Form(None)):
-    need("tts")
     with tempfile.TemporaryDirectory() as t:
         return core.transcribe(await save_upload(file, os.path.join(t, "in")), language or None)
 
@@ -435,7 +422,6 @@ def _dub_prepare(job, p, src):
 
 @app.post("/dub")
 async def dub_create(file: UploadFile = File(...), source_lang: str | None = Form(None), target_lang: str = Form("vi")):
-    need("dub")
     pid = new_id(); d = os.path.join(D["dub"], pid); os.makedirs(d)
     src = await save_upload(file, os.path.join(d, "source"))
     p = save_project({"id": pid, "name": os.path.splitext(file.filename or "Video")[0][:80], "source_lang": source_lang or "auto",
@@ -461,7 +447,7 @@ def dub_patch(pid: str, body: dict = Body(...)):
     if "voice" in body: p["voice"] = body["voice"] or None
     for k in ("keep_background",):
         if isinstance(body.get(k), bool): p[k] = body[k]
-    if body.get("target_lang") in core.LANG_NAME: p["target_lang"] = body["target_lang"]
+    if core.lang_ok(body.get("target_lang")): p["target_lang"] = body["target_lang"]
     if isinstance(body.get("name"), str) and body["name"].strip(): p["name"] = body["name"].strip()[:80]
     if any(s["translation"] for s in p["segments"]) and p["status"] == "transcribed": p["status"] = "translated"
     return save_project(p)
@@ -489,7 +475,7 @@ def _dub_translate(job, pid, engine):
 
 @app.post("/dub/{pid}/translate")
 def dub_translate(pid: str, body: dict = Body(default={})):
-    need("dub"); p = project(pid)
+    p = project(pid)
     if p["source_lang"] == p["target_lang"]: err(400, "same_language", "Ngôn ngữ gốc và ngôn ngữ lồng tiếng đang giống nhau")
     return jobs.start("dub_translate", _dub_translate, pid, "llm" if body.get("engine") == "llm" else "argos", lane="io")
 
@@ -506,7 +492,7 @@ def _auto_voice(p):
     p["auto_voice"] = v["id"]; return v
 
 
-def _dub_render(job, pid, strategy):
+def _dub_render(job, pid, strategy, params=None):
     p = project(pid); d = pdir(pid)
     lines = [s for s in p["segments"] if s.get("translation", "").strip()]
     if not lines: raise JobError("no_translation", "Chưa có câu dịch nào. Điền bản dịch hoặc bấm Dịch tự động.")
@@ -524,7 +510,7 @@ def _dub_render(job, pid, strategy):
         else:
             plan = fit_plan(natural, s["start"], nxt, max_speed=1.35 if strategy == "smart_fit" else 1.8)
         plans.append(plan); durations.append(round(natural / plan["speed"] / core.LEN_BIAS, 2) if plan["speed"] > 1 else None)
-    said = core.generate_many(texts, voice, language=lang, durations=durations,
+    said = core.generate_many(texts, voice, language=lang, durations=durations, params=params,
                               progress=lambda f: job.update(0.05 + 0.8 * f, f"Đang lồng {round(f * len(lines))}/{len(lines)} câu…"))
     clips, overflow_total = [], 0.0
     for i, (s, a, plan) in enumerate(zip(lines, said, plans)):
@@ -584,9 +570,9 @@ def atempo(f): return core.atempo_chain(f)
 
 @app.post("/dub/{pid}/render")
 def dub_render(pid: str, body: dict = Body(default={})):
-    need("dub"); project(pid)
+    project(pid)
     strategy = body.get("strategy") if body.get("strategy") in ("smart_fit", "strict_slot", "stretch") else "smart_fit"
-    return jobs.start("dub_render", _dub_render, pid, strategy)
+    return jobs.start("dub_render", _dub_render, pid, strategy, body.get("params"))
 
 
 @app.get("/dub/{pid}/download")
@@ -628,7 +614,7 @@ def _audiobook_job(job, body):
         mine = [k for k, it in enumerate(items) if it.get("say") and it["voice"] == vk]
         pieces = [(k, c) for k in mine for c in chunk_text(items[k]["say"])]  # same <=300-char pieces speak() uses
         base_done = done
-        clips = core.generate_many([c for _, c in pieces], v, language=lang,
+        clips = core.generate_many([c for _, c in pieces], v, language=lang, params=body.get("params"),
                                    progress=lambda f, b=base_done, n=len(mine): job.update(0.02 + 0.9 * (b + f * n) / len(says), f"Đang đọc câu {b + round(f * n)}/{len(says)}…"))
         for (k, _), a in zip(pieces, clips): said.setdefault(k, []).append(a)
         done += len(mine)
@@ -669,7 +655,6 @@ def _audiobook_job(job, body):
 
 @app.post("/audiobook")
 def audiobook(body: dict = Body(...)):
-    need("audiobook")
     pl = audiobook_plan(body)
     if pl["missing_voices"]: err(400, "voice_not_found", "Kịch bản dùng giọng chưa có: " + ", ".join(pl["missing_voices"]))
     if not pl["words"]: err(400, "empty", "Kịch bản trống")

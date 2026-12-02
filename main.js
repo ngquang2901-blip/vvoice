@@ -1,4 +1,4 @@
-// VoiceClone Studio desktop shell: prepares the Python runtime on first run, starts the engine, shows the UI.
+// VVoice desktop shell (personal, non-commercial OmniVoice studio): prepares the Python runtime on first run, starts the engine, shows the UI.
 const { app, BrowserWindow, ipcMain, shell, dialog } = require("electron");
 const { spawn, spawnSync } = require("child_process");
 const crypto = require("crypto");
@@ -7,7 +7,7 @@ const net = require("net");
 const path = require("path");
 
 const ROOT = app.isPackaged ? process.resourcesPath : __dirname;
-const DATA = process.env.VC_DATA || path.join(app.getPath("appData"), "VoiceCloneStudio");
+const DATA = process.env.VC_DATA || path.join(app.getPath("appData"), "VVoice");
 if (process.env.VC_DATA) app.setPath("userData", path.join(DATA, "electron")); // isolated test run: its own single-instance lock
 const RUNTIME = path.join(DATA, "runtime");
 const VENV_PY = path.join(RUNTIME, ".venv", "Scripts", "python.exe");
@@ -85,7 +85,7 @@ function portFree(port) {
 
 async function startEngine(python) {
   // Keep the port the window already knows: a killed engine releases it within a few seconds.
-  let port = engineUrl ? Number(new URL(engineUrl).port) : 3910;
+  let port = engineUrl ? Number(new URL(engineUrl).port) : 3920;
   for (let i = 0; engineUrl && i < 20 && !(await portFree(port)); i++) await new Promise((r) => setTimeout(r, 500));
   if (!(await portFree(port))) port = await freePort(port + 1);
   engineUrl = `http://127.0.0.1:${port}`;
@@ -118,7 +118,7 @@ function stopEngine() {
 
 function openMain() {
   win = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 1100, minHeight: 700, show: false, backgroundColor: "#0b0b0c", title: "VoiceClone Studio", icon: path.join(__dirname, "build", "icon.png"),
+    width: 1440, height: 900, minWidth: 1100, minHeight: 700, show: false, backgroundColor: "#0b0b0c", title: "VVoice", icon: path.join(__dirname, "build", "icon.png"),
     autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, "preload.js"), additionalArguments: [`--vc-engine=${engineUrl}`, `--vc-version=${app.getVersion()}`] },
   });
   win.loadURL(engineUrl + "/ui/index.html");
@@ -156,51 +156,6 @@ ipcMain.handle("restart-engine", async () => {
   return engineUrl;
 });
 
-// ---------- updates: latest GitHub release of the public repo ----------
-const REPO = "ngquang2901-blip/voiceclone-studio";
-const newer = (a, b) => { // semver-ish: 0.2.10 > 0.2.9, 0.2.9 > 0.2.9-test.0
-  const p = (v) => { const [main, pre] = v.replace(/^v/, "").split("-"); return [...main.split(".").map(Number), pre ? 0 : 1]; };
-  const x = p(a), y = p(b);
-  for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
-  return false;
-};
-async function latestRelease() {
-  const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(20000) });
-  if (!r.ok) throw new Error(`Không kiểm tra được bản mới (GitHub trả HTTP ${r.status})`);
-  const rel = await r.json(); const asset = (rel.assets || []).find((a) => /setup\.exe$/i.test(a.name));
-  return { rel, asset };
-}
-ipcMain.handle("update-check", async () => {
-  const { rel, asset } = await latestRelease();
-  return { current: app.getVersion(), latest: rel.tag_name.replace(/^v/, ""), newer: !!asset && newer(rel.tag_name, app.getVersion()),
-           notes: rel.body || "", url: rel.html_url, size: asset ? asset.size : 0 };
-});
-ipcMain.handle("update-install", async (e) => {
-  const { rel, asset } = await latestRelease();
-  if (!asset || !newer(rel.tag_name, app.getVersion())) throw new Error("Đang dùng bản mới nhất");
-  const file = path.join(app.getPath("temp"), asset.name);
-  const r = await fetch(asset.browser_download_url, { signal: AbortSignal.timeout(30 * 60000) });
-  if (!r.ok) throw new Error(`Tải bản cập nhật lỗi (HTTP ${r.status})`);
-  const out = fs.createWriteStream(file), hash = crypto.createHash("sha256"); let got = 0;
-  for await (const chunk of r.body) {
-    out.write(chunk); hash.update(chunk); got += chunk.length;
-    e.sender.send("update-progress", got / asset.size);
-  }
-  await new Promise((res, rej) => out.end((err) => (err ? rej(err) : res())));
-  // a cut download or a swapped file must never run
-  if (got !== asset.size) throw new Error("Tải bản cập nhật bị thiếu, hãy thử lại");
-  if (asset.digest && asset.digest !== "sha256:" + hash.digest("hex")) throw new Error("File cập nhật không khớp mã kiểm tra, đã huỷ");
-  // silent install (keeps license, voices, settings), then the installer starts the app again
-  spawn(file, ["/S", "--force-run"], { detached: true, stdio: "ignore" }).unref();
-  setTimeout(() => app.quit(), 500);
-  return true;
-});
-
-app.whenReady().then(() => {
-  // the updater leaves its downloaded setup.exe in temp: remove old ones once the new version runs
-  for (const f of fs.readdirSync(app.getPath("temp")).filter((n) => /^VoiceClone-Studio-.*-setup\.exe$/i.test(n)))
-    fs.rm(path.join(app.getPath("temp"), f), { force: true }, () => {});
-  boot();
-});
+app.whenReady().then(() => boot());
 app.on("before-quit", () => { quitting = true; stopEngine(); });
 app.on("window-all-closed", () => app.quit());

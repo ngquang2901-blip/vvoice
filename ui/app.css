@@ -45,7 +45,7 @@ details.more[open]>summary{margin-bottom:10px}
 .btn.sm{padding:4px 9px;font-size:12px}.btn.icon{padding:6px;width:32px;height:32px}
 .btn.block{width:100%}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-input[type=text],input[type=password],input[type=number],input:not([type]),select,textarea{width:100%;background:#0d0d0f;border:1px solid var(--line2);border-radius:var(--r2);padding:8px 10px;outline:none}
+input[type=text],input[type=search],input[type=password],input[type=number],input:not([type]),select,textarea{width:100%;background:#0d0d0f;border:1px solid var(--line2);border-radius:var(--r2);padding:8px 10px;outline:none}
 input:focus,select:focus,textarea:focus{border-color:var(--blue)}
 select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,#8b8b94 50%),linear-gradient(135deg,#8b8b94 50%,transparent 50%);background-position:calc(100% - 15px) 55%,calc(100% - 10px) 55%;background-size:5px 5px;background-repeat:no-repeat;padding-right:28px}
 select option{background:#121214}
@@ -125,3 +125,6 @@ table.seg textarea{min-height:44px;padding:6px 8px;font-size:13px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .setcol>.btn{align-self:flex-start}
 a.btn{text-decoration:none;color:inherit}
+
+/* VVoice: OmniVoice parameter grid */
+.params{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:0 18px;align-items:start}

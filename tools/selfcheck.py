@@ -1,9 +1,7 @@
 """Self-check for the logic that needs no GPU: python selfcheck.py"""
 import os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "engine"))
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 import json, time
-import license as lic
 from textplan import chunk_text, fit_plan, parse_book, plan_book
 
 # chunking: never over the limit, nothing lost
@@ -30,22 +28,6 @@ assert fit_plan(3.6, 0, 3) == {"speed": 1.2, "status": "sped_up"}
 assert fit_plan(6.0, 0, 3)["status"] == "overflow"
 assert fit_plan(9, 5, None)["status"] == "fits"
 
-# licence: good key, wrong signer, tampered, expired
-k = Ed25519PrivateKey.generate(); pub = k.public_key()
-def mk(payload, key=k):
-    raw = json.dumps(payload).encode(); return lic.b64e(raw) + "." + lic.b64e(key.sign(raw))
-good = mk({"sub": "a", "features": ["tts"], "exp": 0})
-assert lic.verify(good, pub)["sub"] == "a"
-for bad, why in [(mk({"sub": "a"}, Ed25519PrivateKey.generate()), "chữ ký"),
-                 (lic.b64e(json.dumps({"sub": "b", "features": ["tts"], "exp": 0}).encode()) + "." + good.split(".")[1], "chữ ký"),
-                 (mk({"sub": "a", "exp": time.time() - 1}), "hết hạn"), ("rác", "định dạng")]:
-    try: lic.verify(bad, pub); raise AssertionError("accepted " + why)
-    except ValueError as e: assert why in str(e), (why, e)
-# machine binding: own id passes, another machine's id is refused
-me = lic.machine_id(); assert len(me) == 19 and me == lic.machine_id(), me
-assert lic.verify(mk({"sub": "a", "exp": 0, "mid": me}), pub)["mid"] == me
-try: lic.verify(mk({"sub": "a", "exp": 0, "mid": "0000-0000-0000-0000"}), pub); raise AssertionError("accepted other machine")
-except ValueError as e: assert "máy khác" in str(e), e
 from textplan import guess_language
 assert guess_language("Trời hôm nay mưa to") == "vi" and guess_language("Cô giáo dặn") == "vi"
 assert guess_language("Hello there") is None and guess_language("Café à la crème, très élégant") is None
@@ -73,4 +55,17 @@ ws = [W(word=" Hello", start=0.0, end=0.4), W(word=" there.", start=0.4, end=0.8
 ss = core.sentences([W(words=ws[:3]), W(words=ws[3:])])
 assert [(x["start"], x["end"], x["text"]) for x in ss] == [(0.0, 0.8, "Hello there."), (0.9, 1.2, "Next"), (2.5, 3.1, "one ends")], ss
 assert [x["id"] for x in ss] == [0, 1, 2] and core.sentences([]) == []
+# VVoice: all OmniVoice languages, design attributes, generation params, numbers -> words
+assert len(core.ALL_LANG_EN) > 600 and core.lang_ok("vi") and core.lang_ok("yue") and not core.lang_ok("xx-nope")
+g = {x["id"]: x["items"] for x in core.design_attributes()}
+assert g["gender"] == ["male", "female"] and "british accent" in g["accent"] and "whisper" in g["style"], g
+cp = core.clean_params({"num_step": "999", "guidance_scale": -3, "seed": "7", "evil": 1, "denoise": 0})
+assert cp == {"num_step": 64, "guidance_scale": 0.0, "seed": 7, "denoise": False}, cp
+assert core.normalize_numbers("[B EY1 S] x", "en") == "[B EY1 S] x"
+try:
+    import num2words  # noqa: F401
+    assert core.normalize_numbers("Có 25 người", "vi") == "Có hai mươi lăm người", core.normalize_numbers("Có 25 người", "vi")
+    assert core.normalize_numbers("2026年", "zh") == "2026年"
+except ImportError:
+    print("(num2words chưa cài: bỏ qua kiểm tra đọc số)")
 print("selfcheck OK")

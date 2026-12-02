@@ -1,14 +1,15 @@
-"""Dev helper: hard-link already-downloaded HuggingFace models (e.g. VoiceStudio's cache) into VoiceClone Studio's
-model folder, so a dev machine does not download 6 GB again. Reads the source only; no extra disk space.
+"""Hard-link already-downloaded HuggingFace models (VoiceClone Studio's or VoiceStudio's cache) into VVoice's
+model folder, so this machine does not download 6 GB again. Reads the source only; no extra disk space.
 
     python tools/seed_models.py [source_hf_cache] [dest_data_dir]
 """
 import os, shutil, sys
 
-SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.environ["LOCALAPPDATA"], "OmniVoice", "hf_cache")
-DATA = sys.argv[2] if len(sys.argv) > 2 else os.environ.get("VC_DATA") or os.path.join(os.environ["APPDATA"], "VoiceCloneStudio")
+_VCS = os.path.join(os.environ["APPDATA"], "VoiceCloneStudio", "models", "hf")
+SRC = sys.argv[1] if len(sys.argv) > 1 else (_VCS if os.path.isdir(_VCS) else os.path.join(os.environ["LOCALAPPDATA"], "OmniVoice", "hf_cache"))
+DATA = sys.argv[2] if len(sys.argv) > 2 else os.environ.get("VC_DATA") or os.path.join(os.environ["APPDATA"], "VVoice")
 DEST = os.path.join(DATA, "models", "hf")
-REPOS = ["models--k2-fsa--OmniVoice", "models--Systran--faster-whisper-large-v3"]
+REPOS = ["models--k2-fsa--OmniVoice", "models--Systran--faster-whisper-large-v3", "models--Systran--faster-whisper-small", "models--adefossez--HTDemucs"]
 
 for repo in REPOS:
     s, d = os.path.join(SRC, repo), os.path.join(DEST, repo)

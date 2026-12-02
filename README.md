@@ -1,46 +1,33 @@
-# VoiceClone Studio
+# VVoice
 
-App desktop chạy hoàn toàn trên máy: **clone giọng**, **đọc văn bản**, **lồng tiếng video** (tách nhạc nền, chép lời + phụ đề SRT, dịch bằng AI — chỉ cần dán API key Google Gemini trong Cài đặt → Dịch bằng AI — hoặc Argos offline), **sách nói** (m4b có chương). Thiết kế giọng và trang Chép lời riêng đã ẩn khỏi giao diện (API `/design/*`, `/transcriptions` vẫn còn). Có khoá trả phí bằng license key.
-Bản dựng lại (clean-room) theo hành vi đo được của VoiceStudio 0.5.8: không dùng code VoiceStudio (AGPL).
+App desktop chạy hoàn toàn trên máy, dùng **đầy đủ OmniVoice**. **Bản cá nhân, phi thương mại**: trọng số OmniVoice là CC-BY-NC.
+Dựng từ VoiceClone Studio 0.2.10 (commit 4dc8e28); đã bỏ license key và tự cập nhật, mở lại Thiết kế giọng và Chép lời, thêm phần còn thiếu của OmniVoice.
 
-## Cách hoạt động
-```
-VoiceClone Studio.exe (Electron)
- ├─ lần đầu: uv tạo Python 3.12 + cài đúng requirements.lock.txt vào %APPDATA%\VoiceCloneStudio\runtime
- │           (có GPU NVIDIA → torch CUDA 12.8; không có → torch CPU)
- ├─ mỗi lần mở: bật engine (FastAPI, 127.0.0.1:3910 hoặc cổng trống kế tiếp), màn hình chờ đến khi /health ok
- ├─ cửa sổ chính: giao diện ui/ do engine phục vụ; đóng app = tắt engine (engine cũng tự thoát nếu app chết)
- └─ engine: OmniVoice (TTS/clone/design) · faster-whisper (ASR, chạy CPU) · Demucs (tách nhạc) · Argos (dịch offline)
-            mọi việc dài chạy nền (jobs) qua 1 hàng GPU; model tải lần đầu trong Cài đặt → Model
-Dữ liệu: %APPDATA%\VoiceCloneStudio\ (voices, takes, dub, audiobooks, transcriptions, models, logs, license.key)
-```
-API: [docs/API.md](docs/API.md). Ngoài app, các chương trình khác (Kaiser…) gọi `POST /v1/audio/speech`, `GET /v1/audio/voices`, `POST /v1/audio/transcriptions`.
+## Chức năng
+| Trang | Có gì |
+|---|---|
+| Giọng nói | Clone giọng (file hoặc ghi âm) · **Thiết kế giọng**: giới tính, tuổi, cao độ, thì thầm, accent tiếng Anh, phương ngữ tiếng Trung → nghe thử → lưu |
+| Đọc văn bản | Giọng đã lưu / **Tự động** (model tự chọn) / **Thiết kế ngay** · **646 ngôn ngữ** (có ô lọc) · tốc độ 0.5–2× · chèn tag `[laughter]` `[sigh]` `[surprise-wa]`… · sửa phát âm `[B EY1 S]`, `ZHE2` |
+| Lồng tiếng | Tách nhạc nền (Demucs) → chép lời → dịch (AI hoặc Argos) → lồng sang bất kỳ ngôn ngữ nào |
+| Sách nói | Chương, `[pause]`, `[voice:Tên]`, chọn ngôn ngữ đọc, xuất m4b/mp3/wav |
+| Chép lời | Whisper trên máy, xuất TXT/SRT/VTT |
+| Cài đặt → Tham số OmniVoice | num_step, guidance, t_shift, nhiệt độ token/vị trí, phạt lớp, denoise, **seed** (lặp lại y hệt), đọc số thành chữ (num2words). Dùng chung mọi trang |
 
-## Chạy khi phát triển
-```
-npm install && node node_modules/electron/install.js     # npm 11 chặn script cài của electron
-set VC_PYTHON=<python có sẵn đủ thư viện> & npx electron .  # bỏ VC_PYTHON để thử đúng luồng cài lần đầu
-python tools/seed_models.py        # (máy dev) hard link model có sẵn của VoiceStudio, khỏi tải lại 6 GB
-```
-Đóng gói: `npm run dist` → `release/VoiceClone-Studio-<ver>-setup.exe`. `tools/prepare-bin.mjs` tự tải ffmpeg/ffprobe bản **LGPL** (BtbN, từ chối bản GPL) vào bin/; cần `uv` trong PATH (hoặc đặt `VC_UV_EXE`).
+## Chạy
+- Lối tắt `Desktop\VVoice.lnk` → `release\win-unpacked\VVoice.exe`.
+- Dữ liệu: `%APPDATA%\VVoice\` (voices, takes, dub, audiobooks, transcriptions, models, runtime, logs). Tách biệt với VoiceClone Studio.
+- Model trong `models\hf` là hard link sang model của VoiceClone Studio (`python tools/seed_models.py`), không tốn thêm dung lượng.
+- Engine: `127.0.0.1:3920` (cổng trống kế tiếp nếu bận). API như `docs/API.md`, trừ: không còn `/license`; thêm `GET /design/attributes`; `/speech` nhận `voice:"auto"`, `instruct`, `params`; `/dub/{id}/render` và `/audiobook` nhận `params`.
 
-**Ký số bộ cài** (để Windows SmartScreen không cảnh báo "không rõ nhà phát hành"): mua chứng chỉ ký mã (OV/EV, file `.pfx`
-hoặc dịch vụ ký đám mây như Azure Trusted Signing), rồi trước `npm run dist` đặt:
+## Phát triển
 ```
-set CSC_LINK=C:\đường\dẫn\chung-chi.pfx
-set CSC_KEY_PASSWORD=<mật khẩu chứng chỉ>
+npm ci && node node_modules/electron/install.js     # npm 11 chặn script cài của electron
+npx electron .                       # lần đầu: uv cài Python 3.12 + requirements.lock.txt vào %APPDATA%\VVoice\runtime
+npx electron-builder --win dir       # ra release\win-unpacked (lối tắt Desktop trỏ vào đây)
 ```
-electron-builder tự ký `VoiceClone Studio.exe`, `uv.exe`, `ffmpeg.exe`, `ffprobe.exe` và bộ cài. Không có hai biến này thì bản build không được ký (vẫn chạy được, nhưng SmartScreen cảnh báo).
+Kiểm thử (engine đang chạy): `python tools/selfcheck.py` (không cần GPU) · `python tools/e2e.py` (chạy trọn mọi chức năng qua API, tự dọn).
 
-## License key (máy người bán)
-```
-python tools/keytool.py init                          # một lần; khoá bí mật ở %USERPROFILE%\.voiceclone-keys (đừng làm mất, đừng chia sẻ)
-python tools/keytool.py issue khach@x.com --machine ABCD-1234-EF56-7890 --days 30   # key chỉ chạy trên máy có mã đó (khách xem ở Cài đặt → License); --any-machine = mọi máy
-```
-
-## Kiểm thử
-- `python tools/selfcheck.py` — logic không cần GPU (cắt câu, kịch bản sách nói, khớp thời lượng, license).
-- `VC_TEST_KEY=<key> python tools/e2e.py` — chạy trọn mọi tính năng qua API với engine đang chạy, tự dọn.
-
-## Giấy phép thành phần
-Xem [NOTICE.txt](NOTICE.txt). Cần làm rõ trước khi bán rộng: (1) giấy phép trọng số OmniVoice (thẻ model để trống), (2) điều kiện Higgs Audio 2 (< 100k người dùng/năm, phải hiện dòng "Built with…"), (3) bản FFmpeg đóng gói phải là bản LGPL.
+## Giấy phép
+Code app: của VVO. OmniVoice: code Apache-2.0, **trọng số CC-BY-NC (cấm dùng thương mại)**, tokenizer theo Boson Higgs Audio 2 Community License. Chi tiết: NOTICE.txt.
+Không dùng VVoice cho kênh bật kiếm tiền, khách hàng hay bán lại. Chỉ clone giọng khi chủ giọng đồng ý.
+`engine/license.py`, `engine/public_key.txt`, `tools/keytool.py` còn lại từ bản gốc nhưng không được dùng.

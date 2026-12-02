@@ -1,5 +1,5 @@
 'use strict';
-// VoiceClone Studio — renderer. Vanilla JS, no deps. All server text goes through textContent (h()).
+// VVoice — renderer (personal, non-commercial OmniVoice studio). Vanilla JS, no deps. All server text goes through textContent (h()).
 const API = (window.vc && window.vc.engineUrl) || location.origin;
 window.__errors = [];
 window.addEventListener('error', e => window.__errors.push(String(e.message)));
@@ -78,7 +78,6 @@ async function api(path, o = {}) {
   if (!r.ok) {
     let b = {}; try { b = await r.json(); } catch (e) { /* non-json */ }
     const err = { status: r.status, error: b.error || 'http_' + r.status, message: b.message || 'Lỗi ' + r.status };
-    if (r.status === 402) openPaywall();
     throw err;
   }
   if (o.raw) return r;
@@ -99,61 +98,119 @@ async function runJob(path, opts, prog) {
     if (j.status === 'done') return j.result;
     if (j.status === 'error') {
       const e = j.error || {}; const err = { error: e.error || 'job_error', message: e.message || 'Tác vụ thất bại' };
-      if (err.error === 'license_required' || err.error === 'feature_not_licensed') { err.status = 402; openPaywall(); }
       throw err;
     }
     await sleep(700);
   }
 }
-// Runs fn with the button disabled; shows an error toast (paywall errors already show their modal).
+// Runs fn with the button disabled; shows an error toast.
 async function busy(b, fn) {
   b.disabled = true;
-  try { return await fn(); } catch (e) { if (!e || e.status !== 402) toast((e && e.message) || String(e), 'err'); } finally { b.disabled = false; }
-}
-/* ---------- updates (desktop shell checks GitHub Releases) ---------- */
-function updateBox() {
-  const box = h('div', { style: 'margin-top:12px' });
-  if (!window.vc || !window.vc.checkUpdate) return box;
-  const note = h('span', { class: 'muted small' }), prog = h('div');
-  const check = btn('Kiểm tra cập nhật', { icon: 'dl' });
-  check.addEventListener('click', () => busy(check, async () => {
-    note.textContent = 'Đang kiểm tra…';
-    try { const u = await window.vc.checkUpdate(); showUpdate(u); } catch (e) { note.textContent = '✗ ' + e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); }
-  }));
-  function showUpdate(u) {
-    if (!u.newer) { note.textContent = '✓ Đang dùng bản mới nhất (' + u.current + ')'; return; }
-    note.textContent = 'Có bản mới ' + u.latest + ' (đang dùng ' + u.current + ', tải ' + fmtSize(u.size / 1048576) + ')';
-    const go = btn('Tải và cài bản ' + u.latest, { cls: 'primary', icon: 'dl' });
-    go.addEventListener('click', () => busy(go, async () => {
-      const p = progressBox(); prog.replaceChildren(p);
-      try { await window.vc.installUpdate(f => p.set(f, f < 1 ? 'Đang tải bản cập nhật…' : 'Đang cài, app sẽ tự mở lại…')); }
-      catch (e) { p.remove(); throw new Error(e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); }
-    }));
-    prog.replaceChildren(h('p', { class: 'muted small', style: 'white-space:pre-wrap;margin:8px 0' }, u.notes.replace(/[*`]/g, '').slice(0, 1500)), go);
-  }
-  box.append(h('div', { class: 'row wrap' }, check, note), prog);
-  return box;
-}
-async function startupUpdateCheck() {  // quiet: only speaks when there is something new
-  if (!window.vc || !window.vc.checkUpdate) return;
-  try { const u = await window.vc.checkUpdate(); if (u.newer) toast('Có bản mới ' + u.latest + ' — vào Cài đặt → Giới thiệu để cập nhật', 'ok'); } catch (e) { /* offline */ }
+  try { return await fn(); } catch (e) { toast((e && e.message) || String(e), 'err'); } finally { b.disabled = false; }
 }
 function withProgress(host, fn) { const p = progressBox(); host.append(p); return fn(p).finally(() => p.remove()); }
 
 /* ---------- state ---------- */
-const S = { health: null, voices: [], langs: null, settings: null, speechText: '', speechVoice: null, speechLang: '', dub: null, abScript: '', abVoice: null, setSec: 'general', voiceSel: null, voiceTab: 'clone', tUrls: {} };
+const S = { health: null, voices: [], langs: null, settings: null, attrs: null, speechText: '', speechVoice: null, speechLang: '', speechInstruct: '', dub: null, abScript: '', abVoice: null, abLang: '', setSec: 'general', voiceSel: null, voiceTab: 'clone', tUrls: {} };
 async function loadVoices() { try { S.voices = (await api('/voices')).voices || []; } catch (e) { /* toast already via caller */ } return S.voices; }
 async function loadLangs() {
   if (!S.langs) { try { S.langs = await api('/languages'); } catch (e) { S.langs = { tts: [{ code: 'vi', name: 'Tiếng Việt' }, { code: 'en', name: 'English' }], translation: [] }; } }
   return S.langs;
 }
 const voiceName = id => (S.voices.find(v => v.id === id) || {}).name || id;
+// 646 OmniVoice languages: common ones first (optgroup), then all the rest alphabetically.
 function langSelect(list, value, extra) {
   const s = h('select', { 'aria-label': 'Ngôn ngữ' });
   if (extra) s.append(h('option', { value: extra[0] }, extra[1]));
-  for (const l of list || []) s.append(h('option', { value: l.code, selected: l.code === value }, l.name));
+  const common = (list || []).filter(l => l.common), rest = (list || []).filter(l => !l.common);
+  const opt = l => h('option', { value: l.code, selected: l.code === value }, l.name);
+  if (common.length && rest.length) s.append(h('optgroup', { label: 'Thường dùng' }, common.map(opt)), h('optgroup', { label: 'Tất cả ngôn ngữ (' + rest.length + ')' }, rest.map(opt)));
+  else s.append(...(list || []).map(opt));
   if (value != null) s.value = value;
   return s;
+}
+// A select plus a filter box: typing narrows the 646 languages.
+function langPicker(list, value, extra) {
+  const sel = langSelect(list, value, extra);
+  const q = h('input', { type: 'search', placeholder: 'Lọc ngôn ngữ…', 'aria-label': 'Lọc ngôn ngữ', style: 'margin-bottom:6px' });
+  q.addEventListener('input', () => {
+    const t = q.value.trim().toLowerCase(); const cur = sel.value;
+    const f = t ? (list || []).filter(l => l.name.toLowerCase().includes(t) || l.code.toLowerCase() === t).map(l => ({ ...l, common: false })) : list;
+    const fresh = langSelect(f, cur, extra); sel.replaceChildren(...fresh.childNodes);
+    if ([...sel.options].some(o => o.value === cur)) sel.value = cur; else if (t && sel.options.length > (extra ? 1 : 0)) sel.selectedIndex = extra ? 1 : 0;
+    sel.dispatchEvent(new Event('change'));
+  });
+  const box = h('div', null, q, sel); box.select = sel; return box;
+}
+async function loadAttrs() { if (!S.attrs) { try { S.attrs = await api('/design/attributes'); } catch (e) { S.attrs = { groups: [], tags: [], params: {} }; } } return S.attrs; }
+
+/* ---------- OmniVoice generation parameters (saved on this machine, used by every page) ---------- */
+const PARAM_DEF = [
+  ['num_step', 'Số bước khuếch tán', 'Trống = theo mức Chất lượng (16/32/48). Nhiều bước: kỹ hơn, chậm hơn', 'number', 4, 64, 1],
+  ['guidance_scale', 'Guidance (CFG)', 'Mặc định 2.0. Cao: bám chữ và giọng mẫu hơn, quá cao dễ gắt', 'number', 0, 6, 0.1],
+  ['t_shift', 't_shift', 'Mặc định 0.1. Nhỏ: dồn bước vào đoạn nhiễu cao', 'number', 0.01, 1, 0.01],
+  ['class_temperature', 'Nhiệt độ token', 'Mặc định 0 (tham lam). Tăng: đa dạng hơn, kém ổn định hơn', 'number', 0, 2, 0.05],
+  ['position_temperature', 'Nhiệt độ vị trí', 'Mặc định 5.0', 'number', 0, 20, 0.5],
+  ['layer_penalty_factor', 'Phạt lớp codebook', 'Mặc định 5.0', 'number', 0, 20, 0.5],
+  ['seed', 'Seed', 'Trống = ngẫu nhiên. Cùng seed + cùng chữ = cùng kết quả', 'number', 0, 2147483647, 1],
+  ['denoise', 'Khử nhiễu (denoise token)', 'Mặc định bật', 'check'],
+  ['normalize_numbers', 'Đọc số thành chữ', 'VD 2026 → hai nghìn… (num2words, không áp dụng tiếng Trung)', 'check'],
+];
+const getParams = () => { try { return JSON.parse(localStorage.getItem('vv.params') || '{}') || {}; } catch (e) { return {}; } };
+const setParams = p => localStorage.setItem('vv.params', JSON.stringify(p));
+function paramsPanel(onchange) {
+  const box = h('div', { class: 'params' });
+  function draw() {
+    const cur = getParams(); box.replaceChildren();
+    for (const [k, label, hint, type, min, max, step] of PARAM_DEF) {
+      let ctl;
+      if (type === 'check') {
+        const def = k === 'denoise';
+        ctl = h('input', { type: 'checkbox', checked: cur[k] === undefined ? def : !!cur[k] });
+        ctl.addEventListener('change', () => { const p = getParams(); if (ctl.checked === def) delete p[k]; else p[k] = ctl.checked; setParams(p); onchange && onchange(); });
+        box.append(h('div', { class: 'field' }, h('label', { class: 'switch', title: hint, style: 'margin:6px 0' }, ctl, label), h('div', { class: 'muted small' }, hint)));
+      } else {
+        ctl = h('input', { type: 'number', min: String(min), max: String(max), step: String(step), value: cur[k] ?? '', placeholder: 'mặc định' });
+        ctl.addEventListener('change', () => { const p = getParams(); if (ctl.value === '') delete p[k]; else p[k] = +ctl.value; setParams(p); onchange && onchange(); });
+        box.append(h('div', { class: 'field' }, h('label', null, label), ctl, h('div', { class: 'muted small' }, hint)));
+      }
+    }
+    box.append(h('div', { class: 'row', style: 'grid-column:1/-1' }, btn('Về mặc định', { cls: 'sm', onclick: () => { setParams({}); draw(); onchange && onchange(); toast('Đã đặt lại tham số OmniVoice', 'ok'); } }),
+      h('span', { class: 'muted small' }, Object.keys(getParams()).length ? 'Đang chỉnh ' + Object.keys(getParams()).length + ' tham số' : 'Đang dùng mặc định')));
+  }
+  draw(); return box;
+}
+// Non-verbal tags and pronunciation hints, inserted at the caret of a textarea.
+function tagBar(ta, after) {
+  const box = h('div', { class: 'row wrap', style: 'gap:4px' }, h('span', { class: 'muted small' }, 'Chèn:'));
+  loadAttrs().then(a => {
+    for (const t of a.tags || []) box.append(btn(t, { cls: 'sm', title: 'Chèn ' + t, onclick: () => { const x = ta.selectionStart, y = ta.selectionEnd; ta.setRangeText(t + ' ', x, y, 'end'); ta.focus(); after && after(); } }));
+    box.append(h('span', { class: 'muted small', title: 'Tiếng Anh: phiên âm CMU trong ngoặc vuông, viết hoa. Tiếng Trung: pinyin + số thanh, viết hoa.' }, ' · Sửa phát âm: [B EY1 S] (Anh), ZHE2 (Trung)'));
+  });
+  return box;
+}
+// Voice design: one choice per attribute group, combined into OmniVoice's comma-separated instruct.
+const GROUP_VI = { gender: 'Giới tính', age: 'Tuổi', pitch: 'Cao độ', style: 'Kiểu', accent: 'Giọng tiếng Anh (accent)', dialect: 'Phương ngữ tiếng Trung' };
+const ITEM_VI = { male: 'Nam', female: 'Nữ', child: 'Trẻ em', teenager: 'Thiếu niên', 'young adult': 'Thanh niên', 'middle-aged': 'Trung niên', elderly: 'Người già',
+  'very low pitch': 'Rất trầm', 'low pitch': 'Trầm', 'moderate pitch': 'Vừa', 'high pitch': 'Cao', 'very high pitch': 'Rất cao', whisper: 'Thì thầm' };
+function designBuilder(initial, onchange) {
+  const box = h('div', { class: 'grid2' }); const sels = {};
+  const preset = (initial || '').split(/\s*[,，]\s*/).filter(Boolean);
+  loadAttrs().then(a => {
+    for (const g of a.groups || []) {
+      const s = h('select', { 'aria-label': GROUP_VI[g.id] || g.id }, h('option', { value: '' }, '— không chọn —'), g.items.map(it => h('option', { value: it }, ITEM_VI[it] ? ITEM_VI[it] + ' (' + it + ')' : it)));
+      const hit = g.items.find(it => preset.includes(it)); if (hit) s.value = hit;
+      s.addEventListener('change', () => {
+        if (g.id === 'accent' && s.value && sels.dialect) sels.dialect.value = ''; // OmniVoice refuses accent + dialect together
+        if (g.id === 'dialect' && s.value && sels.accent) sels.accent.value = '';
+        onchange && onchange(box.get());
+      });
+      sels[g.id] = s; box.append(field(GROUP_VI[g.id] || g.id, s));
+    }
+    onchange && onchange(box.get());
+  });
+  box.get = () => Object.values(sels).map(s => s.value).filter(Boolean).join(', ');
+  return box;
 }
 function voiceSelect(value, extra) {
   const s = h('select', { 'aria-label': 'Chọn giọng' });
@@ -208,23 +265,7 @@ function recorder(onFile) {
   return h('div', { class: 'card', style: 'display:flex;flex-direction:column;align-items:center;gap:10px' }, rb, h('div', { class: 'row' }, time, status), h('div', { style: 'width:100%' }, field('Thiết bị thu', mic)), prev);
 }
 
-/* ---------- paywall / health ---------- */
-let paywallOpen = false;
-// The customer sends this id to the seller, who issues a key bound to it.
-function machineIdRow() {
-  const mid = (S.health || {}).machine_id || '…';
-  return h('div', { class: 'mrow', style: 'margin:8px 0' }, h('div', { class: 'grow' }, h('div', { class: 'lbl' }, 'Mã máy (gửi cho người bán để nhận key)'), h('code', null, mid)),
-    btn('Chép', { onclick: async () => { await navigator.clipboard.writeText(mid); toast('Đã chép mã máy', 'ok'); } }));
-}
-function openPaywall() {
-  if (paywallOpen) return; paywallOpen = true;
-  const key = h('input', { type: 'text', placeholder: 'Dán license key', 'aria-label': 'License key', autocomplete: 'off' });
-  modal('Cần license để dùng tính năng này', [h('p', null, 'Nhập license key để mở khóa. Sau khi kích hoạt, hãy thử lại thao tác của bạn.'), machineIdRow(), key], close => [
-    btn('Để sau', { onclick: close }),
-    btn('Kích hoạt', { cls: 'primary', onclick: async ev => {
-      await busy(ev.currentTarget, async () => { await api('/license', { method: 'POST', json: { key: key.value.trim() } }); toast('Đã kích hoạt license', 'ok'); close(); refreshHealth(); });
-    } })], () => { paywallOpen = false; });
-}
+/* ---------- health ---------- */
 let failCount = 0;
 async function refreshHealth() {
   const dot = $('#dot');
@@ -244,12 +285,12 @@ function renderTopRight() {
   const hh = S.health; if (!hh) return;
   $('#topright').replaceChildren(
     h('span', { class: 'chip-top', title: 'Thiết bị tính toán' }, hh.device === 'cuda' ? 'GPU' : 'CPU'),
-    h('button', { class: 'chip-top', type: 'button', onclick: () => { S.setSec = 'license'; location.hash = '#/settings'; } }, hh.licensed ? 'Đã có license' : 'Chưa có license'));
+    h('span', { class: 'chip-top', title: 'Trọng số OmniVoice là CC-BY-NC: chỉ dùng cá nhân, phi thương mại' }, 'Cá nhân · phi thương mại'));
 }
 
 /* ---------- router ---------- */
 const PAGES = {};
-const NAV = [['voices', 'Giọng nói', 'voices'], ['speech', 'Đọc văn bản', 'speech'], ['dub', 'Lồng tiếng', 'dub'], ['audiobook', 'Sách nói', 'book']];
+const NAV = [['voices', 'Giọng nói', 'voices'], ['speech', 'Đọc văn bản', 'speech'], ['dub', 'Lồng tiếng', 'dub'], ['audiobook', 'Sách nói', 'book'], ['transcribe', 'Chép lời', 'mic']];
 function buildRail() {
   const r = $('#rail');
   r.append(h('div', { class: 'logo', 'aria-hidden': 'true' }, icon('wave', 20)));
@@ -262,7 +303,7 @@ function route() {
   const key = PAGES[k] ? k : 'speech';
   const pg = PAGES[key];
   document.querySelectorAll('#rail a').forEach(a => { const on = a.dataset.k === key; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-  $('#title').textContent = pg.title; document.title = pg.title + ' — VoiceClone Studio';
+  $('#title').textContent = pg.title; document.title = pg.title + ' — VVoice';
   const panel = h('aside', { id: 'panel', class: 'panel', 'aria-label': 'Bảng bên' }), main = h('main', { id: 'main', class: 'main' });
   $('#panel').replaceWith(panel); $('#main').replaceWith(main);
   pg.mount(panel, main);
@@ -290,7 +331,7 @@ PAGES.voices = {
       main.append(h('div', { class: 'setcol' },
         btn('Thêm giọng mới', { icon: 'plus', cls: 'sm', onclick: () => { S.voiceSel = null; drawList(); drawMain(); }, aria: 'Thêm giọng mới' }),
         h('div', { class: 'card' },
-          h('div', { class: 'row', style: 'margin-bottom:12px' }, h('span', { class: 'avatar' }, initials(v.name)), h('div', { class: 'grow' }, h('h2', { class: 'page-h', style: 'margin:0' }, v.name), h('div', { class: 'muted small' }, (v.kind === 'design' ? 'Giọng thiết kế' : 'Giọng clone') + ' · ' + (v.language || '') + ' · ' + fmtDate(v.created)))),
+          h('div', { class: 'row', style: 'margin-bottom:12px' }, h('span', { class: 'avatar' }, initials(v.name)), h('div', { class: 'grow' }, h('h2', { class: 'page-h', style: 'margin:0' }, v.name), h('div', { class: 'muted small' }, ({ design: 'Giọng thiết kế', auto: 'Giọng gốc từ video' }[v.kind] || 'Giọng clone') + ' · ' + (v.language || '') + ' · ' + fmtDate(v.created)))),
           h('audio', { controls: true, preload: 'none', src: API + '/voices/' + encodeURIComponent(v.id) + '/sample', 'aria-label': 'Nghe mẫu' }),
           v.instruct ? h('p', { class: 'muted', style: 'margin-top:10px' }, 'Mô tả: ' + v.instruct) : null,
           v.ref_text ? h('p', { class: 'muted', style: 'margin-top:10px' }, 'Lời trong mẫu: ' + v.ref_text) : null,
@@ -303,7 +344,39 @@ PAGES.voices = {
     }
 
     function tabsView() {
-      const body = h('div'); main.append(h('div', { class: 'setcol' }, h('h2', { class: 'page-h' }, 'Clone giọng'), body)); cloneForm(body);
+      const body = h('div');
+      const tabs = h('div', { class: 'tabs', role: 'tablist', style: 'margin-bottom:14px' }, [['clone', 'Clone giọng'], ['design', 'Thiết kế giọng']].map(([k, l]) =>
+        h('button', { type: 'button', role: 'tab', class: k === S.voiceTab ? 'on' : '', onclick: () => { S.voiceTab = k; drawMain(); } }, l)));
+      main.append(h('div', { class: 'setcol' }, tabs, body));
+      if (S.voiceTab === 'design') designForm(body); else cloneForm(body);
+    }
+
+    // Voice design: describe the speaker (OmniVoice attributes), listen, keep the take as a reusable voice.
+    async function designForm(root) {
+      const langs = await loadLangs(); let did = null;
+      const instructOut = h('code', { style: 'display:block;margin:4px 0 12px;word-break:break-word' }, '(chưa chọn thuộc tính: model tự chọn giọng)');
+      const builder = designBuilder('', v => { instructOut.textContent = v || '(chưa chọn thuộc tính: model tự chọn giọng)'; });
+      const text = h('textarea', { rows: '3', 'aria-label': 'Câu nghe thử', value: 'Xin chào, đây là giọng nói được thiết kế bằng OmniVoice. Bạn thấy giọng này thế nào?' });
+      const lang = langPicker(langs.tts, '', ['', 'Tự nhận diện']);
+      const name = h('input', { type: 'text', placeholder: 'Ví dụ: Nữ trầm Anh-Anh', 'aria-label': 'Tên giọng' });
+      const play = btn('Nghe thử', { cls: 'primary', icon: 'play' }), save = btn('Lưu thành giọng', { icon: 'check', disabled: true });
+      const out = h('div');
+      play.addEventListener('click', () => busy(play, async () => {
+        if (!text.value.trim()) { toast('Nhập câu để nghe thử', 'err'); return; }
+        const body = { text: text.value.trim(), instruct: builder.get(), params: getParams() }; if (lang.select.value) body.language = lang.select.value;
+        const r = await api('/design/preview', { method: 'POST', json: body, raw: true });
+        did = r.headers.get('x-design-id'); const url = URL.createObjectURL(await r.blob());
+        const au = h('audio', { controls: true, src: url }); out.replaceChildren(h('div', { class: 'card' }, au, h('div', { class: 'muted small', style: 'margin-top:6px' }, (+r.headers.get('x-audio-seconds') || 0).toFixed(1) + 's · tạo trong ' + (+r.headers.get('x-gen-time') || 0).toFixed(1) + 's · mỗi lần bấm ra một giọng khác (đặt Seed trong Cài đặt → Tham số OmniVoice để cố định)')));
+        au.play().catch(() => {}); save.disabled = false;
+      }));
+      save.addEventListener('click', () => busy(save, async () => {
+        const v = await api('/design/save', { method: 'POST', json: { design_id: did, name: name.value.trim() || ('Thiết kế · ' + (builder.get() || 'tự động')) } });
+        toast('Đã lưu giọng "' + v.name + '"', 'ok'); await reload(v.id);
+      }));
+      root.append(h('p', { class: 'page-s' }, 'Chọn thuộc tính, nghe thử đến khi ưng, rồi lưu thành giọng dùng lại được ở mọi trang. Thiết kế giọng được huấn luyện trên tiếng Trung và tiếng Anh; ngôn ngữ khác vẫn đọc được nhưng có thể kém ổn định.'),
+        h('div', { class: 'card' }, builder, h('div', { class: 'lbl' }, 'Mô tả gửi cho model'), instructOut),
+        field('Câu nghe thử', text), field('Ngôn ngữ', lang), h('div', { class: 'row', style: 'margin:6px 0 12px' }, play), out,
+        h('div', { class: 'card', style: 'margin-top:12px' }, field('Tên giọng', name), save));
     }
 
     async function cloneForm(root) {
@@ -340,26 +413,35 @@ PAGES.speech = {
     const ta = h('textarea', { class: 'editor', placeholder: 'Nhập hoặc dán văn bản cần đọc…', 'aria-label': 'Văn bản cần đọc', value: S.speechText });
     const cnt = h('span', { class: 'muted small' });
     const upd = () => { S.speechText = ta.value; cnt.textContent = ta.value.length + ' ký tự'; }; ta.addEventListener('input', upd); upd();
-    const speed = h('input', { type: 'range', min: '0.7', max: '1.4', step: '0.05', value: '1', 'aria-label': 'Tốc độ' });
+    const speed = h('input', { type: 'range', min: '0.5', max: '2', step: '0.05', value: '1', 'aria-label': 'Tốc độ' });
     const speedL = h('span', { class: 'tm' }, '1.00×'); speed.addEventListener('input', () => { speedL.textContent = (+speed.value).toFixed(2) + '×'; });
     const quality = h('select', { 'aria-label': 'Chất lượng' }, [['fast', 'Nhanh'], ['balanced', 'Cân bằng'], ['quality', 'Chất lượng']].map(([v, l]) => h('option', { value: v }, l)));
     quality.value = (S.settings && S.settings.quality) || 'balanced';
-    const voiceSel = voiceSelect(null); const lang = h('select', { 'aria-label': 'Ngôn ngữ' });
+    const voiceSel = voiceSelect(null); let langBox = h('div'), lang = { value: '' };
+    const designOut = h('code', { class: 'small' });
+    const designBox = h('div', { class: 'card', hidden: true, style: 'width:100%' }, h('div', { class: 'lbl', style: 'margin-bottom:6px' }, 'Thiết kế giọng ngay (không cần mẫu)'),
+      designBuilder(S.speechInstruct, v => { S.speechInstruct = v; designOut.textContent = v ? 'instruct: ' + v : 'Chưa chọn thuộc tính: model tự chọn giọng'; }), designOut);
+    const syncMode = () => { designBox.hidden = voiceSel.value !== '__design'; };
     const gen = btn('Tạo giọng đọc', { cls: 'primary', icon: 'play', title: 'Ctrl+Enter' });
     const result = h('div'); const takesBox = h('div', { style: 'display:flex;flex-direction:column;gap:8px' });
     panel.append(h('h3', { style: 'font-size:14px' }, 'Bản đã tạo'), takesBox);
-    main.append(h('div', { class: 'row' }, h('div', { class: 'grow' }, h('h2', { class: 'page-h' }, 'Đọc văn bản'), h('p', { class: 'muted' }, 'Dán văn bản, chọn giọng rồi bấm Tạo giọng đọc.')), cnt), ta, result,
-      h('div', { class: 'bar-bottom' }, h('div', { class: 'field', style: 'width:240px' }, h('label', null, 'Giọng'), voiceSel),
-        h('div', { class: 'field', style: 'width:190px' }, h('label', null, 'Tốc độ ', speedL), speed), h('span', { class: 'grow' }), gen,
+    main.append(h('div', { class: 'row' }, h('div', { class: 'grow' }, h('h2', { class: 'page-h' }, 'Đọc văn bản'), h('p', { class: 'muted' }, 'Dán văn bản, chọn giọng (đã lưu, tự động, hoặc thiết kế ngay) rồi bấm Tạo giọng đọc. 646 ngôn ngữ.')), cnt),
+      tagBar(ta, upd), ta, result,
+      h('div', { class: 'bar-bottom' }, h('div', { class: 'field', style: 'width:260px' }, h('label', null, 'Giọng'), voiceSel),
+        h('div', { class: 'field', style: 'width:190px' }, h('label', null, 'Tốc độ ', speedL), speed), h('span', { class: 'grow' }), gen, designBox,
         h('details', { class: 'more', style: 'width:100%;margin:0' }, h('summary', null, 'Tuỳ chọn thêm'),
-          h('div', { class: 'row' }, h('div', { class: 'field', style: 'width:180px' }, h('label', null, 'Ngôn ngữ'), lang), h('div', { class: 'field', style: 'width:160px' }, h('label', null, 'Chất lượng'), quality)))));
+          h('div', { class: 'row', style: 'align-items:flex-start' }, h('div', { class: 'field', style: 'width:300px' }, h('label', null, 'Ngôn ngữ'), langBox), h('div', { class: 'field', style: 'width:160px' }, h('label', null, 'Chất lượng'), quality)),
+          h('details', { class: 'more' }, h('summary', null, 'Tham số OmniVoice (dùng chung mọi trang)'), paramsPanel()))));
     Promise.all([loadVoices(), loadLangs()]).then(([vs, langs]) => {
-      voiceSel.replaceChildren(...vs.map(v => h('option', { value: v.id }, v.name)));
-      if (!vs.length) voiceSel.append(h('option', { value: '' }, '(chưa có giọng)'));
-      voiceSel.value = vs.find(v => v.id === S.speechVoice) ? S.speechVoice : (vs[0] && vs[0].id) || '';
-      lang.append(h('option', { value: '' }, 'Tự nhận diện'), ...langs.tts.map(l => h('option', { value: l.code }, l.name))); lang.value = S.speechLang;
+      voiceSel.replaceChildren(h('optgroup', { label: 'Không cần giọng mẫu' }, h('option', { value: '__auto' }, 'Tự động (model chọn giọng)'), h('option', { value: '__design' }, 'Thiết kế giọng ngay…')),
+        vs.length ? h('optgroup', { label: 'Giọng đã lưu' }, vs.map(v => h('option', { value: v.id }, v.name))) : null);
+      const want = S.speechVoice;
+      voiceSel.value = (want === '__auto' || want === '__design' || vs.find(v => v.id === want)) ? want : (vs[0] ? vs[0].id : '__auto');
+      syncMode();
+      const lp = langPicker(langs.tts, S.speechLang, ['', 'Tự nhận diện']); lang = lp.select; langBox.replaceWith(lp); langBox = lp;
+      lang.addEventListener('change', () => { S.speechLang = lang.value; });
     });
-    voiceSel.addEventListener('change', () => { S.speechVoice = voiceSel.value; }); lang.addEventListener('change', () => { S.speechLang = lang.value; });
+    voiceSel.addEventListener('change', () => { S.speechVoice = voiceSel.value; syncMode(); });
     const player = new Audio(); let playingId = null;
     async function loadTakes() {
       let takes = []; try { takes = (await api('/takes?limit=50')).takes || []; } catch (e) { return; }
@@ -375,11 +457,13 @@ PAGES.speech = {
     loadTakes();
     gen.addEventListener('click', () => {
       if (!ta.value.trim()) { toast('Hãy nhập văn bản', 'err'); return; }
-      if (!voiceSel.value) { toast('Hãy chọn hoặc tạo một giọng trước (mục Giọng nói)', 'err'); return; }
       busy(gen, async () => {
         gen.lastChild.textContent = ' Đang tạo…';
         try {
-          const body = { text: ta.value.trim(), voice: voiceSel.value, speed: +speed.value, quality: quality.value }; if (lang.value) body.language = lang.value;
+          const mode = voiceSel.value;
+          const body = { text: ta.value.trim(), voice: mode.startsWith('__') ? 'auto' : mode, speed: +speed.value, quality: quality.value, params: getParams() };
+          if (mode === '__design' && S.speechInstruct) body.instruct = S.speechInstruct;
+          if (lang.value) body.language = lang.value;
           const r = await api('/speech', { method: 'POST', json: body, raw: true }); const id = r.headers.get('x-take-id'); const blob = await r.blob(); const url = URL.createObjectURL(blob);
           const au = h('audio', { controls: true, src: url, 'aria-label': 'Kết quả' });
           result.replaceChildren(h('div', { class: 'card' }, au, h('div', { class: 'row', style: 'margin-top:8px' }, h('span', { class: 'muted small grow' }, (+r.headers.get('x-audio-seconds') || 0).toFixed(1) + 's âm thanh · tạo trong ' + (+r.headers.get('x-gen-time') || 0).toFixed(1) + 's'), h('a', { class: 'btn sm', href: url, download: 'giong-doc' + (id ? '-' + id : '') + '.wav' }, icon('dl'), 'Tải xuống'))));
@@ -459,7 +543,7 @@ PAGES.dub = {
       sbtn.addEventListener('click', () => busy(sbtn, async () => { open(await api('/dub/' + encodeURIComponent(p.id), { method: 'PATCH', json: { segments: collect() } })); toast('Đã lưu', 'ok'); }));
       rbtn.addEventListener('click', () => busy(rbtn, async () => {
         await api('/dub/' + encodeURIComponent(p.id), { method: 'PATCH', json: { segments: collect(), voice: voice.value || null, keep_background: bg.checked } });
-        open(await withProgress(actProg, pr => runJob('/dub/' + encodeURIComponent(p.id) + '/render', { method: 'POST', json: { strategy: strat.value } }, pr))); toast('Đã lồng tiếng xong', 'ok');
+        open(await withProgress(actProg, pr => runJob('/dub/' + encodeURIComponent(p.id) + '/render', { method: 'POST', json: { strategy: strat.value, params: getParams() } }, pr))); toast('Đã lồng tiếng xong', 'ok');
       }));
       const rows = p.segments.map(s => {
         const t = h('textarea', { rows: '2', 'aria-label': 'Bản dịch dòng ' + s.id, value: s.translation || '' }); taMap.set(s.id, t);
@@ -491,9 +575,11 @@ PAGES.audiobook = {
     const title = h('input', { type: 'text', placeholder: 'Tên sách', 'aria-label': 'Tên sách' }), author = h('input', { type: 'text', placeholder: 'Tác giả', 'aria-label': 'Tác giả' });
     const fmt = h('select', { 'aria-label': 'Định dạng' }, ['m4b', 'mp3', 'wav'].map(v => h('option', { value: v }, v)));
     const gap = h('input', { type: 'number', min: '0', max: '5000', step: '100', value: '600', 'aria-label': 'Khoảng nghỉ giữa đoạn (ms)' });
+    let abLang = { value: S.abLang || '' }; const abLangBox = h('div');
+    loadLangs().then(langs => { const lp = langPicker(langs.tts, S.abLang || '', ['', 'Tự nhận diện']); abLang = lp.select; abLang.addEventListener('change', () => { S.abLang = abLang.value; }); abLangBox.replaceChildren(lp); });
     const voiceList = h('div', { role: 'radiogroup', 'aria-label': 'Giọng mặc định', style: 'display:flex;flex-direction:column;gap:2px' });
     const create = btn('Tạo sách nói', { cls: 'primary block' }), cprog = h('div'); const doneBox = h('div', { style: 'display:flex;flex-direction:column;gap:8px' });
-    const makeBox = h('div', { style: 'display:flex;flex-direction:column;gap:12px' }, h('div', { class: 'card' }, field('Tên sách', title), field('Tác giả', author), h('div', { class: 'grid2' }, field('Định dạng', fmt), field('Nghỉ giữa đoạn (ms)', gap))),
+    const makeBox = h('div', { style: 'display:flex;flex-direction:column;gap:12px' }, h('div', { class: 'card' }, field('Tên sách', title), field('Tác giả', author), h('div', { class: 'grid2' }, field('Định dạng', fmt), field('Nghỉ giữa đoạn (ms)', gap)), h('div', { class: 'field' }, h('label', null, 'Ngôn ngữ đọc'), abLangBox)),
       h('div', { class: 'card' }, h('h3', null, 'Giọng mặc định'), voiceList), create, cprog);
     panel.append(tabs, makeBox, doneBox);
     function drawPanel() { makeBox.hidden = tab !== 'make'; doneBox.hidden = tab !== 'done'; if (tab === 'done') loadDone(); }
@@ -511,6 +597,7 @@ PAGES.audiobook = {
       btn('Chương', { icon: 'hash', cls: 'sm', onclick: () => { const pre = ta.selectionStart && ta.value[ta.selectionStart - 1] !== '\n' ? '\n' : ''; insert(pre + '# Tên chương\n'); } }),
       btn('Nghỉ', { icon: 'pause', cls: 'sm', title: 'Chèn [pause 800ms]', onclick: () => insert('[pause 800ms]') }),
       btn('Đổi giọng', { icon: 'voices', cls: 'sm', onclick: () => { if (vp.value) insert('[voice:' + vp.value + ']'); else toast('Chưa có giọng để chọn', 'err'); } }), vp,
+      btn('Âm thanh', { cls: 'sm', title: 'Chèn [laughter] (các tag khác ở trang Đọc văn bản)', onclick: () => insert('[laughter] ') }),
       h('span', { class: 'grow' }), btn('Tải mẫu', { cls: 'sm', icon: 'wand', onclick: () => { ta.value = SAMPLE_BOOK; if (!title.value) title.value = 'Làng nhỏ ven sông'; onEdit(); } }),
       btn('Xóa kịch bản', { cls: 'sm', icon: 'trash', onclick: () => { ta.value = ''; onEdit(); } }));
     main.append(h('div', null, h('h2', { class: 'page-h' }, 'Kịch bản'), h('p', { class: 'muted' }, 'Viết hoặc nhập truyện, chèn giọng và quãng nghỉ rồi xuất thành sách nói có chương.')), tbar, h('div', { class: 'split' }, outline, ta), h('div', { class: 'row' }, stats, warnE));
@@ -536,7 +623,7 @@ PAGES.audiobook = {
     create.addEventListener('click', () => {
       if (!ta.value.trim()) { toast('Kịch bản đang trống', 'err'); return; } if (!S.abVoice) { toast('Hãy chọn giọng mặc định', 'err'); return; }
       busy(create, async () => {
-        const r = await withProgress(cprog, p => runJob('/audiobook', { method: 'POST', json: { script: ta.value, voice: S.abVoice, title: title.value.trim(), author: author.value.trim(), format: fmt.value, paragraph_gap_ms: +gap.value || 0 } }, p));
+        const r = await withProgress(cprog, p => runJob('/audiobook', { method: 'POST', json: { script: ta.value, voice: S.abVoice, title: title.value.trim(), author: author.value.trim(), format: fmt.value, paragraph_gap_ms: +gap.value || 0, language: abLang.value || null, params: getParams() } }, p));
         toast('Đã tạo sách nói: ' + r.file_name, 'ok'); tab = 'done'; tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === 'done')); drawPanel();
       });
     });
@@ -553,8 +640,48 @@ PAGES.audiobook = {
   },
 };
 
+/* ================= Chép lời ================= */
+PAGES.transcribe = {
+  title: 'Chép lời',
+  mount(panel, main) {
+    let file = null, cur = null;
+    const listBox = h('div', { style: 'display:flex;flex-direction:column;gap:6px' });
+    panel.append(h('h3', { style: 'font-size:14px' }, 'Đã chép'), listBox);
+    async function loadList() {
+      let items = []; try { items = (await api('/transcriptions')).items || []; } catch (e) { return; }
+      listBox.replaceChildren(...(items.length ? items.map(t => h('div', { class: 'vitem' + (cur && cur.id === t.id ? ' on' : '') },
+        h('button', { class: 'grow vitem', type: 'button', style: 'padding:0', onclick: async () => { try { show(await api('/transcriptions/' + encodeURIComponent(t.id))); } catch (e) { toast(e.message, 'err'); } } },
+          h('span', { class: 'grow' }, h('div', { class: 'nm' }, t.file_name), h('div', { class: 'muted small' }, (t.language || '?') + ' · ' + fmtDur(t.seconds) + ' · ' + fmtDate(t.created)))),
+        btn('', { icon: 'trash', cls: 'icon sm danger', aria: 'Xóa', onclick: async () => { if (!await confirmBox('Xóa bản chép lời?', '"' + t.file_name + '" sẽ bị xóa.')) return; try { await api('/transcriptions/' + encodeURIComponent(t.id), { method: 'DELETE' }); if (cur && cur.id === t.id) { cur = null; draw(); } loadList(); } catch (e) { toast(e.message, 'err'); } } })))
+        : [h('div', { class: 'empty small' }, 'Chưa có bản nào')]));
+    }
+    const out = h('div');
+    function show(rec) { cur = rec; loadList(); draw(); }
+    function draw() {
+      out.replaceChildren(); if (!cur) return;
+      const ex = f => h('a', { class: 'btn sm', href: API + '/transcriptions/' + encodeURIComponent(cur.id) + '/export?format=' + f, download: '' }, icon('dl'), f.toUpperCase());
+      out.append(h('div', { class: 'card' }, h('div', { class: 'row wrap', style: 'margin-bottom:10px' }, h('h3', { class: 'grow', style: 'margin:0' }, cur.file_name), ex('txt'), ex('srt'), ex('vtt'),
+        btn('Chép', { icon: 'copy', cls: 'sm', onclick: () => navigator.clipboard.writeText(cur.text).then(() => toast('Đã chép', 'ok')) })),
+        h('div', { class: 'muted small', style: 'margin-bottom:8px' }, 'Ngôn ngữ: ' + (cur.language || '?') + ' · ' + fmtDur(cur.seconds) + ' · ' + cur.segments.length + ' câu'),
+        h('table', { class: 'seg' }, h('tbody', null, cur.segments.map(sg => h('tr', null, h('td', { class: 'tm' }, fmtT(sg.start) + ' – ' + fmtT(sg.end)), h('td', null, sg.text)))))));
+    }
+    loadLangs().then(langs => {
+      const lang = langSelect(langs.tts.filter(l => l.common), '', ['', 'Tự nhận diện']);
+      const go = btn('Chép lời', { cls: 'primary', icon: 'mic', disabled: true }); const prog = h('div');
+      go.addEventListener('click', () => busy(go, async () => {
+        const fd = new FormData(); fd.append('file', file, file.name); if (lang.value) fd.append('language', lang.value);
+        show(await withProgress(prog, pr => runJob('/transcriptions', { method: 'POST', form: fd }, pr))); toast('Đã chép lời xong', 'ok');
+      }));
+      main.append(h('div', { class: 'setcol' }, h('h2', { class: 'page-h' }, 'Chép lời'), h('p', { class: 'page-s' }, 'Whisper chạy trên máy: ra văn bản và phụ đề TXT / SRT / VTT.'),
+        h('div', { class: 'card' }, dropzone('Chọn hoặc kéo thả âm thanh / video', '.mp3,.wav,.m4a,.flac,.ogg,.webm,.mp4,.mov,.mkv,audio/*,video/*', f => { file = f; go.disabled = false; }),
+          h('div', { style: 'height:10px' }), h('details', { class: 'more' }, h('summary', null, 'Tuỳ chọn thêm'), field('Ngôn ngữ nói', lang)), go, prog), out));
+    });
+    loadList();
+  },
+};
+
 /* ================= Cài đặt ================= */
-const SECS = [['general', 'Chung'], ['models', 'Model'], ['ai', 'Dịch bằng AI'], ['license', 'License'], ['storage', 'Bộ nhớ'], ['about', 'Giới thiệu']];
+const SECS = [['general', 'Chung'], ['omni', 'Tham số OmniVoice'], ['models', 'Model'], ['ai', 'Dịch bằng AI'], ['storage', 'Bộ nhớ'], ['about', 'Giới thiệu']];
 const ATTR = 'Built with Higgs Materials licensed from Boson AI USA, Inc., Copyright Boson AI USA, Inc., All Rights Reserved and Meta Llama 3 licensed under the Meta Llama 3 Community License, Copyright Meta Platforms, Inc., All Right Reserved. based on Meta Llama 3';
 PAGES.settings = {
   title: 'Cài đặt',
@@ -609,10 +736,11 @@ PAGES.settings = {
           h('details', { class: 'more' }, h('summary', null, 'Tuỳ chọn thêm'), field('Base URL (dịch vụ khác tương thích OpenAI)', url))));
         if (llm.has_key) fetchModels().catch(() => {});
       }
-      if (sec === 'license') licenseSection();
+      if (sec === 'omni') col.append(h('div', { class: 'card' }, h('p', { class: 'muted', style: 'margin-bottom:12px' }, 'Các tham số sinh giọng của OmniVoice. Lưu trên máy này và dùng cho Đọc văn bản, Thiết kế giọng, Lồng tiếng và Sách nói. Để trống = mặc định của model.'), paramsPanel()));
       if (sec === 'storage') col.append(h('div', { class: 'card' }, h('div', { class: 'lbl' }, 'Thư mục dữ liệu'), h('p', { style: 'word-break:break-all;margin:4px 0 12px' }, st.data_dir || ''),
         h('div', { class: 'row wrap' }, window.vc && window.vc.showItemInFolder ? btn('Mở thư mục', { icon: 'folder', onclick: () => window.vc.showItemInFolder(st.data_dir) }) : null, btn('Giải phóng bộ nhớ GPU', { onclick: e => busy(e.currentTarget, async () => { await api('/model/unload', { method: 'POST' }); toast('Đã giải phóng model khỏi GPU', 'ok'); }) }))));
-      if (sec === 'about') col.append(h('div', { class: 'card' }, h('p', null, 'VoiceClone Studio · phiên bản ' + ((S.health && S.health.version) || '?') + (window.vc && window.vc.version ? ' (ứng dụng ' + window.vc.version + ')' : '')), updateBox()),
+      if (sec === 'about') col.append(h('div', { class: 'card' }, h('p', null, 'VVoice · phiên bản ' + ((S.health && S.health.version) || '?') + (window.vc && window.vc.version ? ' (ứng dụng ' + window.vc.version + ')' : '')),
+          h('p', { class: 'muted', style: 'margin-top:8px' }, 'Bản cá nhân, phi thương mại: trọng số OmniVoice là CC-BY-NC. Không dùng cho việc kiếm tiền (kênh bật kiếm tiền, khách hàng, bán lại). Chỉ clone giọng khi có sự đồng ý của chủ giọng.')),
         h('div', { class: 'card' }, h('h3', null, 'Ghi công'), h('p', { class: 'attr' }, ATTR), h('p', { class: 'attr', style: 'margin-top:10px' }, 'OmniVoice (k2-fsa; mã nguồn Apache-2.0, trọng số model CC-BY-NC — chỉ dùng phi thương mại) · faster-whisper (MIT) · Demucs (MIT) · Argos Translate (MIT) · FFmpeg (LGPL)')));
     }
     async function modelsSection() {
@@ -627,13 +755,6 @@ PAGES.settings = {
         h('div', { class: 'row', style: 'align-items:flex-end' }, h('div', { class: 'grow' }, field('Từ', from)), h('div', { class: 'grow' }, field('Sang', to)), h('div', { style: 'margin-bottom:10px' }, btn('Cài gói', { onclick: e => busy(e.currentTarget, async () => { await withProgress(ph, p => runJob('/translation/packs', { method: 'POST', json: { from: from.value, to: to.value } }, p)); toast('Đã cài gói dịch', 'ok'); draw(); }) }))), ph);
       col.append(card, pk);
     }
-    function licenseSection() {
-      const hh = S.health || {}, lic = hh.license; const key = h('input', { type: 'text', placeholder: 'Dán license key', 'aria-label': 'License key', autocomplete: 'off' });
-      const exp = lic && lic.exp ? fmtDate(lic.exp) : 'Không giới hạn';
-      col.append(h('div', { class: 'card' }, lic ? [h('div', { class: 'lbl' }, 'Khách hàng'), h('p', null, lic.sub), h('div', { class: 'lbl', style: 'margin-top:8px' }, 'Tính năng'), h('div', { class: 'chips', style: 'margin:4px 0' }, (lic.features || []).map(f => h('span', { class: 'badge fits' }, f))), h('div', { class: 'lbl', style: 'margin-top:8px' }, 'Hết hạn'), h('p', null, exp)] : h('p', { class: 'muted' }, 'Chưa có license. Nhập key để mở khóa các tính năng.')),
-        h('div', { class: 'card' }, machineIdRow(), field('License key', key), h('div', { class: 'row' }, btn('Kích hoạt', { cls: 'primary', onclick: e => busy(e.currentTarget, async () => { await api('/license', { method: 'POST', json: { key: key.value.trim() } }); toast('Đã kích hoạt license', 'ok'); await refreshHealth(); draw(); }) }),
-          lic ? btn('Gỡ key', { cls: 'danger', onclick: async e => { if (!await confirmBox('Gỡ license?', 'Các tính năng cần license sẽ bị khóa.')) return; busy(e.currentTarget, async () => { await api('/license', { method: 'DELETE' }); toast('Đã gỡ license'); await refreshHealth(); draw(); }); } }) : null)));
-    }
     drawNav(); draw();
   },
 };
@@ -643,5 +764,4 @@ buildRail();
 $('#retry').addEventListener('click', () => refreshHealth().then(route));
 window.addEventListener('hashchange', route);
 refreshHealth().then(() => api('/settings').then(s => { S.settings = s; }).catch(() => {})).finally(route);
-setTimeout(startupUpdateCheck, 5000);
 setInterval(refreshHealth, 15000);

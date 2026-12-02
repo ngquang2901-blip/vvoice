@@ -1,8 +1,8 @@
 {
-  "name": "voiceclone-studio",
-  "productName": "VoiceClone Studio",
-  "version": "0.2.10",
-  "description": "Clone giọng, đọc văn bản, lồng tiếng video, sách nói — chạy trên máy",
+  "name": "vvoice",
+  "productName": "VVoice",
+  "version": "1.0.0",
+  "description": "VVoice — clone giọng, thiết kế giọng, đọc 646 ngôn ngữ, lồng tiếng, sách nói, chép lời bằng OmniVoice. Bản cá nhân, phi thương mại.",
   "main": "main.js",
   "private": true,
   "scripts": {
@@ -14,8 +14,8 @@
     "electron-builder": "^26.0.12"
   },
   "build": {
-    "appId": "com.vvo.voiceclonestudio",
-    "productName": "VoiceClone Studio",
+    "appId": "com.vvo.vvoice",
+    "productName": "VVoice",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -57,7 +57,8 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "perMachine": false,
-      "artifactName": "VoiceClone-Studio-${version}-setup.${ext}"
+      "artifactName": "VVoice-${version}-setup.${ext}",
+      "shortcutName": "VVoice"
     }
   },
   "author": "VVO"
