@@ -23,11 +23,15 @@ Dựng từ VoiceClone Studio 0.2.10 (commit 4dc8e28); đã bỏ license key và
 ```
 npm ci && node node_modules/electron/install.js     # npm 11 chặn script cài của electron
 npx electron .                       # lần đầu: uv cài Python 3.12 + requirements.lock.txt vào %APPDATA%\VVoice\runtime
-npx electron-builder --win dir       # ra release\win-unpacked (lối tắt Desktop trỏ vào đây)
+npx electron-builder --win dir       # ra release\win-unpacked (thử nhanh)
+npx electron-builder --win nsis      # ra release\VVoice-<version>-setup.exe; cài: VVoice-<version>-setup.exe /S (Start Menu + Desktop + gỡ cài trong Settings)
 ```
 Kiểm thử (engine đang chạy): `python tools/selfcheck.py` (không cần GPU) · `python tools/e2e.py` (chạy trọn mọi chức năng qua API, tự dọn).
 
 ## Giấy phép
 Code app: của VVO. OmniVoice: code Apache-2.0, **trọng số CC-BY-NC (cấm dùng thương mại)**, tokenizer theo Boson Higgs Audio 2 Community License. Chi tiết: NOTICE.txt.
 Không dùng VVoice cho kênh bật kiếm tiền, khách hàng hay bán lại. Chỉ clone giọng khi chủ giọng đồng ý.
-`engine/license.py`, `engine/public_key.txt`, `tools/keytool.py` còn lại từ bản gốc nhưng không được dùng.
+Font đóng gói trong app: Plus Jakarta Sans và Cormorant Garamond (SIL OFL 1.1, xem `ui/fonts/OFL*.txt`).
+
+## Giao diện
+Phong cách thần thoại Hy Lạp: cẩm thạch và vàng (Sáng · Olympus), trời đêm và đồng (Tối · Đêm Olympus), viền hoa văn meander, biểu tượng mặt nạ / đàn lyre / cuộn giấy / bút lông / cột Ionic. Đổi giao diện bằng nút mặt trời/mặt trăng trên thanh tiêu đề hoặc Cài đặt → Chung (Sáng / Tối / Theo Windows). Thanh tiêu đề Windows được thay bằng thanh trên cùng của app, cùng màu theo giao diện.

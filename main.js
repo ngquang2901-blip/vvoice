@@ -1,5 +1,5 @@
 // VVoice desktop shell (personal, non-commercial OmniVoice studio): prepares the Python runtime on first run, starts the engine, shows the UI.
-const { app, BrowserWindow, ipcMain, shell, dialog } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, dialog, nativeTheme } = require("electron");
 const { spawn, spawnSync } = require("child_process");
 const crypto = require("crypto");
 const fs = require("fs");
@@ -17,6 +17,16 @@ const exe = (name) => (fs.existsSync(path.join(BIN, name + ".exe")) ? path.join(
 fs.mkdirSync(LOGS, { recursive: true });
 
 let splash, win, engine, engineUrl, quitting = false;
+
+// Theme (light "Olympus" / dark "night"): the UI owns the choice; the shell mirrors it in the title bar, window background and splash.
+const THEME_FILE = path.join(DATA, "theme.json");
+const THEMES = { light: { color: "#ebe4d5", symbol: "#231d15" }, dark: { color: "#0d1119", symbol: "#ece3cf" } };
+const TITLEBAR_H = 52;
+function savedTheme() {
+  try { const t = JSON.parse(fs.readFileSync(THEME_FILE, "utf8")); if (THEMES[t.theme]) return { ...THEMES[t.theme], ...t }; } catch {}
+  const t = nativeTheme.shouldUseDarkColors ? "dark" : "light"; return { theme: t, ...THEMES[t] };
+}
+const hex = (c, fb) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : fb);
 
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on("second-instance", () => { const w = win || splash; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
@@ -118,7 +128,8 @@ function stopEngine() {
 
 function openMain() {
   win = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 1100, minHeight: 700, show: false, backgroundColor: "#0b0b0c", title: "VVoice", icon: path.join(__dirname, "build", "icon.png"),
+    width: 1440, height: 900, minWidth: 1100, minHeight: 700, show: false, backgroundColor: savedTheme().color, title: "VVoice", icon: path.join(__dirname, "build", "icon.png"),
+    titleBarStyle: "hidden", titleBarOverlay: { color: savedTheme().color, symbolColor: savedTheme().symbol, height: TITLEBAR_H }, // the app's top bar is the title bar
     autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, "preload.js"), additionalArguments: [`--vc-engine=${engineUrl}`, `--vc-version=${app.getVersion()}`] },
   });
   win.loadURL(engineUrl + "/ui/index.html");
@@ -130,9 +141,9 @@ function openMain() {
 
 async function boot() {
   if (!splash || splash.isDestroyed()) {
-    splash = new BrowserWindow({ width: 760, height: 460, frame: false, resizable: false, backgroundColor: "#0b0b0c", show: false,
+    splash = new BrowserWindow({ width: 760, height: 460, frame: false, resizable: false, backgroundColor: savedTheme().color, show: false,
       webPreferences: { preload: path.join(__dirname, "shell", "splash-preload.js") } });
-    splash.loadFile(path.join(__dirname, "shell", "splash.html"));
+    splash.loadFile(path.join(__dirname, "shell", "splash.html"), { query: { theme: savedTheme().theme } });
     await new Promise((r) => splash.once("ready-to-show", r)); splash.show();
   }
   try {
@@ -146,6 +157,13 @@ async function boot() {
 }
 
 ipcMain.handle("retry", () => boot());
+ipcMain.handle("set-theme", (_, t) => {
+  if (!t || !THEMES[t.theme]) return false;
+  const v = { theme: t.theme, color: hex(t.color, THEMES[t.theme].color), symbol: hex(t.symbol, THEMES[t.theme].symbol) };
+  if (win && !win.isDestroyed()) { win.setTitleBarOverlay({ color: v.color, symbolColor: v.symbol, height: TITLEBAR_H }); win.setBackgroundColor(v.color); }
+  try { fs.writeFileSync(THEME_FILE, JSON.stringify(v)); } catch {}
+  return true;
+});
 ipcMain.handle("open-logs", () => shell.openPath(LOGS));
 ipcMain.handle("quit", () => app.quit());
 ipcMain.handle("show-item", (_, p) => { if (typeof p === "string" && p.startsWith(DATA)) shell.openPath(p); });

@@ -8,4 +8,5 @@ contextBridge.exposeInMainWorld("vc", {
   showItemInFolder: (p) => ipcRenderer.invoke("show-item", p),
   restartEngine: () => ipcRenderer.invoke("restart-engine"),
   onEngineExit: (fn) => ipcRenderer.on("engine-exit", () => fn()),
+  setTheme: (t) => ipcRenderer.invoke("set-theme", t),
 });

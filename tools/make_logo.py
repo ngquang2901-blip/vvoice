@@ -3,8 +3,9 @@
     uv run --with pillow --with numpy python tools/make_logo.py
 
 Outputs:
-  ui/logo.png            white crown, transparent (dark UI rail / splash)
-  build/icon.png         512 px app icon: white crown on the app's near-black rounded tile
+  ui/logo.png            white crown, transparent
+  ui/logo-gold.png, shell/logo-gold.png   gilded crown (Greek theme: rail, splash; both light and dark)
+  build/icon.png         512 px app icon: gilded crown on a night-blue rounded tile with a gold rim
   build/icon.ico         16-256 px Windows icon from the same tile
   build/logo-src/crown-black.png   black crown, transparent (light backgrounds)
 """
@@ -35,18 +36,32 @@ def crown(color, size):
 
 
 crown((255, 255, 255), 256).save(os.path.join(ROOT, "ui", "logo.png"))
+
+
+def gilded(size):
+    """Crown filled with a vertical gold gradient (pale gold top -> bronze bottom)."""
+    a = alpha.resize((size, size), Image.LANCZOS)
+    t = np.linspace(0, 1, size)[:, None, None]
+    top, bot = np.array([236, 210, 140]), np.array([164, 112, 32])
+    rgb = (top * (1 - t) + bot * t).repeat(size, axis=1).astype(np.uint8)
+    im = Image.fromarray(rgb, "RGB").convert("RGBA"); im.putalpha(a)
+    return im
+
+
+for d in ("ui", "shell"):
+    gilded(256).save(os.path.join(ROOT, d, "logo-gold.png"))
 crown((0, 0, 0), 1024).save(os.path.join(ROOT, "build", "logo-src", "crown-black.png"))
 
 
 def tile(size):
-    """Near-black rounded square (app background #0b0b0c) with a soft rim and the white crown."""
+    """Night-blue rounded square with a gold rim and the gilded crown."""
     s = size * 4  # draw large, downscale: smooth corners
     bg = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     d = ImageDraw.Draw(bg)
     r = int(s * 0.22)
-    d.rounded_rectangle([0, 0, s - 1, s - 1], r, fill=(18, 18, 22, 255), outline=(58, 58, 66, 255), width=max(4, s // 64))
+    d.rounded_rectangle([0, 0, s - 1, s - 1], r, fill=(17, 24, 39, 255), outline=(196, 158, 78, 255), width=max(6, s // 48))
     pad = int(s * (0.10 if size >= 48 else 0.06))  # tiny sizes: crown as large as possible
-    c = crown((255, 255, 255), s - 2 * pad)
+    c = gilded(s - 2 * pad)
     if size <= 32:  # thicken the fine stipple so 16/32 px stay readable
         a = c.getchannel("A").filter(ImageFilter.MaxFilter(5 if size <= 16 else 3))
         c.putalpha(a)
