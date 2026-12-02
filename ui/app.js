@@ -146,43 +146,71 @@ function langPicker(list, value, extra) {
 async function loadAttrs() { if (!S.attrs) { try { S.attrs = await api('/design/attributes'); } catch (e) { S.attrs = { groups: [], tags: [], params: {} }; } } return S.attrs; }
 
 const variantsSelect = () => h('select', { 'aria-label': 'Số bản', title: 'Mỗi bản dùng một seed khác để chọn bản ưng nhất' }, [1, 2, 3, 4].map(n => h('option', { value: String(n) }, n === 1 ? '1 bản' : n + ' bản (so sánh)')));
-const lockSeed = seed => { const p = getParams(); p.seed = +seed; setParams(p); toast('Đã khóa seed ' + seed + ' (Cài đặt → Tham số OmniVoice). Xóa ô Seed để quay lại ngẫu nhiên.', 'ok'); };
+const lockSeed = seed => { const p = getParams(); p.seed = +seed; setParams(p); toast('Đã khóa seed ' + seed + '. Bỏ khóa ở Cài đặt → Cách đọc.', 'ok'); };
 // several variants only make sense with different seeds: a locked seed is ignored when more than 1 is asked for
 const variantParams = n => { const p = getParams(); if (n > 1) delete p.seed; return p; };
 
 /* ---------- OmniVoice generation parameters (saved on this machine, used by every page) ---------- */
-const PARAM_DEF = [
-  ['num_step', 'Số bước khuếch tán', 'Trống = theo mức Chất lượng (16/32/48). Nhiều bước: kỹ hơn, chậm hơn', 'number', 4, 64, 1],
-  ['guidance_scale', 'Guidance (CFG)', 'Mặc định 2.0. Cao: bám chữ và giọng mẫu hơn, quá cao dễ gắt', 'number', 0, 6, 0.1],
-  ['t_shift', 't_shift', 'Mặc định 0.1. Nhỏ: dồn bước vào đoạn nhiễu cao', 'number', 0.01, 1, 0.01],
-  ['class_temperature', 'Nhiệt độ token', 'Mặc định 0 (tham lam). Tăng: đa dạng hơn, kém ổn định hơn', 'number', 0, 2, 0.05],
-  ['position_temperature', 'Nhiệt độ vị trí', 'Mặc định 5.0', 'number', 0, 20, 0.5],
-  ['layer_penalty_factor', 'Phạt lớp codebook', 'Mặc định 5.0', 'number', 0, 20, 0.5],
-  ['seed', 'Seed', 'Trống = ngẫu nhiên. Cùng seed + cùng chữ = cùng kết quả', 'number', 0, 2147483647, 1],
-  ['denoise', 'Khử nhiễu (denoise token)', 'Mặc định bật', 'check'],
-  ['normalize_numbers', 'Đọc số thành chữ', 'VD 2026 → hai nghìn… (num2words, không áp dụng tiếng Trung)', 'check'],
+// Plain-language controls over OmniVoice's generation fields. Absent key = model default.
+const P_NAMES = { num_step: 'Độ kỹ', guidance_scale: 'Giống giọng mẫu', class_temperature: 'Độ biến tấu', seed: 'Khóa seed', denoise: 'Lọc nhiễu', normalize_numbers: 'Đọc số thành chữ', t_shift: 't_shift', position_temperature: 'Nhiệt độ vị trí', layer_penalty_factor: 'Phạt lớp codebook' };
+const P_SLIDERS = [
+  ['guidance_scale', 'Giống giọng mẫu', 'Bám theo giọng mẫu và văn bản đến đâu. Kéo cao quá giọng dễ gắt, rè.', 2.0, 1, 4, 0.1, 'Tự nhiên', 'Bám sát'],
+  ['class_temperature', 'Độ biến tấu', 'Mỗi lần đọc khác nhau nhiều hay ít. Để ở Ổn định thì lần nào đọc cũng gần giống nhau.', 0, 0, 1, 0.05, 'Ổn định', 'Phong phú'],
+];
+const P_ADVANCED = [
+  ['t_shift', 't_shift', 'Phân bổ các bước khuếch tán', 0.1, 0.01, 1, 0.01],
+  ['position_temperature', 'Nhiệt độ vị trí', 'Thứ tự sinh token', 5, 0, 20, 0.5],
+  ['layer_penalty_factor', 'Phạt lớp codebook', 'Ưu tiên lớp âm thô trước lớp chi tiết', 5, 0, 20, 0.5],
 ];
 const getParams = () => { try { return JSON.parse(localStorage.getItem('vv.params') || '{}') || {}; } catch (e) { return {}; } };
 const setParams = p => localStorage.setItem('vv.params', JSON.stringify(p));
 function paramsPanel(onchange) {
-  const box = h('div', { class: 'params' });
+  const box = h('div', { class: 'pp' });
+  const put = (k, v, def) => { const p = getParams(); if (v === undefined || v === '' || v === def) delete p[k]; else p[k] = v; setParams(p); onchange && onchange(); summary(); };
+  const sumEl = h('span', { class: 'muted small grow' });
+  function summary() { const ks = Object.keys(getParams()); sumEl.textContent = ks.length ? 'Đang khác mặc định: ' + ks.map(k => P_NAMES[k] || k).join(', ') : 'Đang dùng toàn bộ mặc định.'; }
+  const group = (title, desc, ...kids) => h('section', { class: 'pgroup' }, h('div', { class: 'pg-h' }, title), desc ? h('p', { class: 'muted small pg-d' }, desc) : null, kids);
   function draw() {
     const cur = getParams(); box.replaceChildren();
-    for (const [k, label, hint, type, min, max, step] of PARAM_DEF) {
-      let ctl;
-      if (type === 'check') {
-        const def = k === 'denoise';
-        ctl = h('input', { type: 'checkbox', checked: cur[k] === undefined ? def : !!cur[k] });
-        ctl.addEventListener('change', () => { const p = getParams(); if (ctl.checked === def) delete p[k]; else p[k] = ctl.checked; setParams(p); onchange && onchange(); });
-        box.append(h('div', { class: 'field' }, h('label', { class: 'switch', title: hint, style: 'margin:6px 0' }, ctl, label), h('div', { class: 'muted small' }, hint)));
-      } else {
-        ctl = h('input', { type: 'number', min: String(min), max: String(max), step: String(step), value: cur[k] ?? '', placeholder: 'mặc định' });
-        ctl.addEventListener('change', () => { const p = getParams(); if (ctl.value === '') delete p[k]; else p[k] = +ctl.value; setParams(p); onchange && onchange(); });
-        box.append(h('div', { class: 'field' }, h('label', null, label), ctl, h('div', { class: 'muted small' }, hint)));
-      }
-    }
-    box.append(h('div', { class: 'row', style: 'grid-column:1/-1' }, btn('Về mặc định', { cls: 'sm', onclick: () => { setParams({}); draw(); onchange && onchange(); toast('Đã đặt lại tham số OmniVoice', 'ok'); } }),
-      h('span', { class: 'muted small' }, Object.keys(getParams()).length ? 'Đang chỉnh ' + Object.keys(getParams()).length + ' tham số' : 'Đang dùng mặc định')));
+    // 1) how it reads
+    const steps = h('select', { 'aria-label': 'Độ kỹ' }, [['', 'Theo "Chất lượng" ở Cài đặt → Chung'], ['16', 'Nhanh (16 bước)'], ['32', 'Cân bằng (32 bước)'], ['48', 'Kỹ (48 bước)'], ['64', 'Rất kỹ (64 bước, chậm)']].map(([v, l]) => h('option', { value: v }, l)));
+    steps.value = cur.num_step != null ? String(cur.num_step) : '';
+    if (steps.value !== String(cur.num_step ?? '')) steps.value = '';
+    steps.addEventListener('change', () => put('num_step', steps.value ? +steps.value : undefined));
+    const sliders = P_SLIDERS.map(([k, label, hint, def, min, max, step, lo, hi]) => {
+      const v = cur[k] ?? def, val = h('span', { class: 'pv' });
+      const r = h('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(v), 'aria-label': label });
+      const show = () => { const x = +r.value; val.textContent = x.toFixed(step < 0.1 ? 2 : 1) + (Math.abs(x - def) < 1e-9 ? ' · mặc định' : ''); };
+      r.addEventListener('input', show); r.addEventListener('change', () => put(k, Math.abs(+r.value - def) < 1e-9 ? undefined : +r.value)); show();
+      return h('div', { class: 'pslider' }, h('div', { class: 'row' }, h('span', { class: 'pl grow' }, label), val), r,
+        h('div', { class: 'pends' }, h('span', null, lo), h('span', null, hi)), h('div', { class: 'muted small' }, hint));
+    });
+    box.append(group('Giọng đọc', null,
+      h('div', { class: 'pslider' }, h('div', { class: 'row' }, h('span', { class: 'pl grow' }, 'Độ kỹ')), steps, h('div', { class: 'muted small', style: 'margin-top:6px' }, 'Càng kỹ giọng càng mượt nhưng tạo càng lâu.')),
+      sliders));
+    // 2) options
+    const sw = (k, def, label, hint) => { const c = h('input', { type: 'checkbox', checked: cur[k] === undefined ? def : !!cur[k] }); c.addEventListener('change', () => put(k, c.checked === def ? undefined : c.checked));
+      return h('div', { class: 'pswitch' }, h('label', { class: 'switch' }, c, label), h('div', { class: 'muted small' }, hint)); };
+    box.append(group('Tùy chọn', null,
+      sw('normalize_numbers', false, 'Đọc số thành chữ', 'Đổi 2026 thành "hai nghìn không trăm hai mươi sáu" trước khi đọc. Bật nếu model đọc số kiểu từng chữ số. Không áp dụng cho tiếng Trung.'),
+      sw('denoise', true, 'Lọc nhiễu khi tạo giọng', 'Nên để bật.')));
+    // 3) seed
+    const seedIn = h('input', { type: 'number', min: '0', max: '2147483647', placeholder: 'Nhập số seed', style: 'width:200px' });
+    box.append(group('Lặp lại đúng một bản đọc', 'Mỗi lần tạo, model dùng một số ngẫu nhiên gọi là seed, nên mỗi lần đọc ra hơi khác nhau. Khóa một seed thì cùng văn bản và cùng giọng sẽ ra y hệt.',
+      cur.seed != null
+        ? h('div', { class: 'row wrap' }, h('span', { class: 'pl grow' }, 'Đang khóa seed ' + cur.seed), btn('Bỏ khóa', { cls: 'sm', onclick: () => { put('seed'); draw(); } }))
+        : h('div', null, h('div', { class: 'row wrap' }, h('span', { class: 'pl grow' }, 'Đang ngẫu nhiên'), seedIn, btn('Khóa', { cls: 'sm', onclick: () => { if (seedIn.value === '') { toast('Nhập số seed', 'err'); return; } put('seed', Math.max(0, Math.floor(+seedIn.value))); draw(); } })),
+          h('div', { class: 'muted small', style: 'margin-top:6px' }, 'Cách dễ nhất: nghe bản nào ưng ở trang Đọc văn bản thì bấm "Khóa seed" cạnh bản đó.'))));
+    // 4) advanced
+    const adv = h('details', { class: 'more' }, h('summary', null, 'Nâng cao: tham số kỹ thuật của model (thường không cần đụng)'),
+      h('div', { class: 'params' }, P_ADVANCED.map(([k, label, hint, def, min, max, step]) => {
+        const c = h('input', { type: 'number', min: String(min), max: String(max), step: String(step), value: cur[k] ?? '', placeholder: 'mặc định ' + def });
+        c.addEventListener('change', () => put(k, c.value === '' ? undefined : +c.value, def));
+        return h('div', { class: 'field' }, h('label', null, label), c, h('div', { class: 'muted small' }, hint));
+      })));
+    if (P_ADVANCED.some(([k]) => cur[k] != null)) adv.open = true;
+    box.append(adv, h('div', { class: 'row pfoot' }, sumEl, btn('Đặt lại tất cả', { cls: 'sm', onclick: () => { setParams({}); draw(); onchange && onchange(); toast('Đã về mặc định', 'ok'); } })));
+    summary();
   }
   draw(); return box;
 }
@@ -474,7 +502,7 @@ PAGES.speech = {
         h('div', { class: 'field', style: 'width:190px' }, h('label', null, 'Tốc độ ', speedL), speed), h('span', { class: 'grow' }), gen, designBox,
         h('details', { class: 'more', style: 'width:100%;margin:0' }, h('summary', null, 'Tuỳ chọn thêm'),
           optRow = h('div', { class: 'row wrap', style: 'align-items:flex-start' }, h('div', { class: 'field', style: 'width:300px' }, h('label', null, 'Ngôn ngữ'), langBox), h('div', { class: 'field', style: 'width:160px' }, h('label', null, 'Chất lượng'), quality)),
-          h('details', { class: 'more' }, h('summary', null, 'Tham số OmniVoice (dùng chung mọi trang)'), paramsPanel()))));
+          h('details', { class: 'more' }, h('summary', null, 'Cách đọc: độ kỹ, giống giọng mẫu, seed… (dùng chung mọi trang)'), paramsPanel()))));
     Promise.all([loadVoices(), loadLangs()]).then(([vs, langs]) => {
       voiceSel.replaceChildren(h('optgroup', { label: 'Không cần giọng mẫu' }, h('option', { value: '__auto' }, 'Tự động (model chọn giọng)'), h('option', { value: '__design' }, 'Thiết kế giọng ngay…')),
         vs.length ? h('optgroup', { label: 'Giọng đã lưu' }, vs.map(v => h('option', { value: v.id }, v.name))) : null);
@@ -759,7 +787,7 @@ PAGES.transcribe = {
 };
 
 /* ================= Cài đặt ================= */
-const SECS = [['general', 'Chung'], ['omni', 'Tham số OmniVoice'], ['models', 'Model'], ['ai', 'Dịch bằng AI'], ['storage', 'Bộ nhớ'], ['about', 'Giới thiệu']];
+const SECS = [['general', 'Chung'], ['omni', 'Cách đọc (OmniVoice)'], ['models', 'Model'], ['ai', 'Dịch bằng AI'], ['storage', 'Bộ nhớ'], ['about', 'Giới thiệu']];
 const ATTR = 'Built with Higgs Materials licensed from Boson AI USA, Inc., Copyright Boson AI USA, Inc., All Rights Reserved and Meta Llama 3 licensed under the Meta Llama 3 Community License, Copyright Meta Platforms, Inc., All Right Reserved. based on Meta Llama 3';
 PAGES.settings = {
   title: 'Cài đặt',
@@ -816,7 +844,7 @@ PAGES.settings = {
           h('details', { class: 'more' }, h('summary', null, 'Tuỳ chọn thêm'), field('Base URL (dịch vụ khác tương thích OpenAI)', url))));
         if (llm.has_key) fetchModels().catch(() => {});
       }
-      if (sec === 'omni') col.append(h('div', { class: 'card' }, h('p', { class: 'muted', style: 'margin-bottom:12px' }, 'Các tham số sinh giọng của OmniVoice. Lưu trên máy này và dùng cho Đọc văn bản, Thiết kế giọng, Lồng tiếng và Sách nói. Để trống = mặc định của model.'), paramsPanel()));
+      if (sec === 'omni') col.append(h('p', { class: 'page-s', style: 'margin-top:0' }, 'Chỉnh cách OmniVoice đọc. Áp dụng cho mọi trang: Đọc văn bản, Thiết kế giọng, Lồng tiếng, Sách nói. Không chắc thì cứ để mặc định.'), h('div', { class: 'card' }, paramsPanel()));
       if (sec === 'storage') col.append(h('div', { class: 'card' }, h('div', { class: 'lbl' }, 'Thư mục dữ liệu'), h('p', { style: 'word-break:break-all;margin:4px 0 12px' }, st.data_dir || ''),
         h('div', { class: 'row wrap' }, window.vc && window.vc.showItemInFolder ? btn('Mở thư mục', { icon: 'folder', onclick: () => window.vc.showItemInFolder(st.data_dir) }) : null, btn('Giải phóng bộ nhớ GPU', { onclick: e => busy(e.currentTarget, async () => { await api('/model/unload', { method: 'POST' }); toast('Đã giải phóng model khỏi GPU', 'ok'); }) }))));
       if (sec === 'about') col.append(h('div', { class: 'card' }, h('p', null, 'VVoice · phiên bản ' + ((S.health && S.health.version) || '?') + (window.vc && window.vc.version ? ' (ứng dụng ' + window.vc.version + ')' : '')),
