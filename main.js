@@ -234,8 +234,10 @@ ipcMain.handle("update-install", async (e) => {
 });
 
 app.whenReady().then(() => {
-  // the updater leaves its downloaded setup.exe in temp: remove old ones once the new version runs
-  try { for (const f of fs.readdirSync(app.getPath("temp")).filter((n) => /^VVoice-.*-setup\.exe$/i.test(n))) fs.rm(path.join(app.getPath("temp"), f), { force: true }, () => {}); } catch {}
+  // the updater leaves its downloaded setup.exe in temp: remove it once the new version runs.
+  // The installer launches the app (--force-run) before it exits and still holds its file, so try again later too.
+  const cleanTemp = () => { try { for (const f of fs.readdirSync(app.getPath("temp")).filter((n) => /^VVoice-.*-setup\.exe$/i.test(n))) fs.rm(path.join(app.getPath("temp"), f), { force: true }, () => {}); } catch {} };
+  cleanTemp(); setTimeout(cleanTemp, 60000); setTimeout(cleanTemp, 300000);
   boot();
 });
 app.on("before-quit", () => { quitting = true; stopEngine(); });
