@@ -37,7 +37,7 @@ const P = {
   wand: '<path d="M4 20L15 9M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 12l.7 1.3L21 14l-1.3.7L19 16l-.7-1.3L17 14l1.3-.7z"/>',
   hash: '<path d="M5 9h14M5 15h14M10 4L8 20M16 4l-2 16"/>', pause: '<path d="M8 5v14M16 5v14"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
-  wave: '<path d="M3 12h2l2-6 4 12 3-9 2 3h5"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  wave: '<path d="M3 12h2l2-6 4 12 3-9 2 3h5"/>', home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
 };
 const icon = (n, size) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic'); s.setAttribute('aria-hidden', 'true'); if (size) { s.style.width = s.style.height = size + 'px'; } s.innerHTML = P[n] || ''; return s; }; // P is a static, trusted table
 const btn = (label, o = {}) => h('button', { class: 'btn ' + (o.cls || ''), type: 'button', 'aria-label': o.aria || label || null, title: o.title || null, onclick: o.onclick, disabled: o.disabled }, o.icon ? icon(o.icon) : null, label);
@@ -295,21 +295,23 @@ function renderTopRight() {
 
 /* ---------- router ---------- */
 const PAGES = {};
-const NAV = [['voices', 'Giọng nói', 'voices'], ['speech', 'Đọc văn bản', 'speech'], ['dub', 'Lồng tiếng', 'dub'], ['audiobook', 'Sách nói', 'book'], ['transcribe', 'Chép lời', 'mic']];
+const NAV = [['home', 'Tổng quan', 'home'], ['voices', 'Giọng nói', 'voices'], ['speech', 'Đọc văn bản', 'speech'], ['dub', 'Lồng tiếng', 'dub'], ['audiobook', 'Sách nói', 'book'], ['transcribe', 'Chép lời', 'mic']];
 function buildRail() {
   const r = $('#rail');
-  r.append(h('img', { class: 'logo', src: 'logo.png', alt: 'VVoice', title: 'VVoice' }));
+  r.append(h('img', { class: 'logo', src: 'logo-dark.png', alt: 'VVoice', title: 'VVoice' }));
   for (const [k, label, ic] of NAV) r.append(h('a', { href: '#/' + k, 'data-k': k }, icon(ic, 22), h('span', null, label)));
   r.append(h('div', { class: 'sp' }), h('div', { id: 'dot', class: 'dot', role: 'img', 'aria-label': 'Trạng thái engine' }),
     h('a', { href: '#/settings', 'data-k': 'settings' }, icon('gear', 22), h('span', null, 'Cài đặt')));
 }
 function route() {
   const k = (location.hash.match(/^#\/(\w+)/) || [])[1];
-  const key = PAGES[k] ? k : 'speech';
+  const key = PAGES[k] ? k : 'home';
   const pg = PAGES[key];
   document.querySelectorAll('#rail a').forEach(a => { const on = a.dataset.k === key; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   $('#title').textContent = pg.title; document.title = pg.title + ' — VVoice';
   const panel = h('aside', { id: 'panel', class: 'panel', 'aria-label': 'Bảng bên' }), main = h('main', { id: 'main', class: 'main' });
+  main.dataset.page = key; panel.hidden = !!pg.noPanel; $('.body').classList.toggle('nopanel', !!pg.noPanel);
+  if (S.homeCleanup) { S.homeCleanup(); S.homeCleanup = null; }
   $('#panel').replaceWith(panel); $('#main').replaceWith(main);
   pg.mount(panel, main);
 }
@@ -824,6 +826,151 @@ PAGES.settings = {
       col.append(card, pk);
     }
     drawNav(); draw();
+  },
+};
+
+/* ================= Tổng quan: feature mosaic (layout, sizes, colours and entrance follow the design prompt; content is live app data) ================= */
+const SVGNS = 'http://www.w3.org/2000/svg';
+const svg = (vb, inner, cls) => { const e = document.createElementNS(SVGNS, 'svg'); e.setAttribute('viewBox', vb); e.setAttribute('aria-hidden', 'true'); if (cls) e.setAttribute('class', cls); e.innerHTML = inner; return e; }; // static, trusted markup only
+const STAR = (cx, cy, r, k) => { const q = r * (k || 0.18); return `M${cx} ${cy - r}C${cx + q} ${cy - q} ${cx + q} ${cy - q} ${cx + r} ${cy}C${cx + q} ${cy + q} ${cx + q} ${cy + q} ${cx} ${cy + r}C${cx - q} ${cy + q} ${cx - q} ${cy + q} ${cx - r} ${cy}C${cx - q} ${cy - q} ${cx - q} ${cy - q} ${cx} ${cy - r}Z`; };
+const HOME_SVG = {
+  sparkle: () => svg('0 0 24 24', `<defs><mask id="vvSpk"><rect width="24" height="24" fill="#fff"/><path d="${STAR(12, 12, 7.6, 0.16)}" fill="#000"/></mask></defs><circle cx="12" cy="12" r="12" fill="#000" mask="url(#vvSpk)"/><path d="${STAR(12, 12, 4.2, 0.16)}" fill="#000"/>`, 'spk'),
+  check: () => svg('0 0 24 24', '<path d="M5 12.6l4.4 4.3L19 7.4" fill="none" stroke="#161616" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'),
+  ai: () => svg('0 0 24 24', `<path d="${STAR(7, 6.2, 4.2, 0.2)}" fill="#eff4e6" stroke="#4f7433" stroke-width="2.2" stroke-linejoin="round"/><path d="${STAR(14.2, 14.4, 7.4, 0.2)}" fill="#eff4e6" stroke="#4f7433" stroke-width="2.25" stroke-linejoin="round"/>`),
+  cursor: () => svg('0 0 24 28', '<path d="M3.2 1.8v20.6l5.3-4.9 3.5 7.9 3.6-1.6-3.4-7.7h7.2z" fill="#fff" stroke="#2b2b2b" stroke-width="1.3" stroke-linejoin="round"/>', 'mcursor'),
+  mag: () => svg('0 0 24 24', '<circle cx="10.4" cy="10.4" r="7.1" fill="none" stroke="#121212" stroke-width="2.2"/><path d="M15.6 15.6l5.2 5.2" stroke="#121212" stroke-width="2.2" stroke-linecap="round"/>'),
+  mic: () => svg('0 0 16 20', '<rect x="4.6" y="1" width="6.8" height="11" rx="3.4" fill="#141414"/><path d="M2 9.2a6 6 0 0 0 12 0" fill="none" stroke="#141414" stroke-width="1.7" stroke-linecap="round"/><path d="M8 15.3v3M4.8 18.9h6.4" stroke="#141414" stroke-width="1.7" stroke-linecap="round"/>'),
+  // four coloured pods: the "design a voice" chip (the spec's floating chip)
+  pods: () => svg('0 0 24 24', '<rect x="2" y="9.6" width="9.2" height="4.4" rx="2.2" fill="#E01E5A"/><rect x="9.6" y="2" width="4.4" height="9.2" rx="2.2" fill="#36C5F0"/><rect x="12.8" y="10" width="9.2" height="4.4" rx="2.2" fill="#2EB67D"/><rect x="10" y="12.8" width="4.4" height="9.2" rx="2.2" fill="#ECB22E"/>'),
+  plus: () => svg('0 0 24 24', '<circle cx="12" cy="12" r="11" fill="#15201a"/><path d="M12 7v10M7 12h10" stroke="#fff" stroke-width="2" stroke-linecap="round"/>'),
+};
+const AV_BG = ['linear-gradient(145deg,#7b83eb,#4b53bc)', 'linear-gradient(145deg,#5f8b3e,#3d7a3e)', 'linear-gradient(145deg,#f2b705,#c98a06)', 'linear-gradient(145deg,#e46a8f,#c2416a)', 'linear-gradient(145deg,#36a5d6,#1f78a8)', 'linear-gradient(145deg,#8f6ad8,#6a45b5)'];
+const hashStr = t => [...String(t)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+const DAY_VI = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+const fmtMin = sec => sec >= 3600 ? (sec / 3600).toFixed(1).replace('.0', '') + ' giờ' : sec >= 60 ? Math.round(sec / 60) + ' phút' : Math.round(sec) + ' giây';
+const fmtShort = sec => sec >= 3600 ? (sec / 3600).toFixed(1).replace('.0', '') + 'h' : sec >= 60 ? Math.round(sec / 60) + 'p' : Math.round(sec) + 's';
+const tsMs = v => (typeof v === 'number' && v < 1e12 ? v * 1000 : +new Date(v));
+const go = (hash, prep) => { if (prep) prep(); if (location.hash === hash) route(); else location.hash = hash; };
+
+async function homeData() {
+  const safe = (p, k) => api(p).then(r => r[k] || []).catch(() => []);
+  const [voices, takes, batches, books] = await Promise.all([loadVoices(), safe('/takes?limit=1000', 'takes'), safe('/batches', 'batches'), safe('/audiobooks', 'audiobooks')]);
+  const items = [...takes, ...batches, ...books].map(x => ({ t: tsMs(x.created), s: +x.seconds || 0 }));
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const days = [...Array(7)].map((_, i) => { const d = new Date(today); d.setDate(d.getDate() - 6 + i); return { d, s: 0 }; });
+  for (const it of items) { const i = Math.floor((it.t - +days[0].d) / 86400000); if (i >= 0 && i < 7) days[i].s += it.s; }
+  return { voices, takes, days, week: days.reduce((a, d) => a + d.s, 0) };
+}
+
+function homeSearch(input, results) {
+  let hits = [], cur = -1;
+  const pages = [...NAV, ['settings', 'Cài đặt']].map(([k, l]) => ({ k: 'Trang', x: l, run: () => go('#/' + k) }));
+  function find(q) {
+    q = q.trim().toLowerCase(); if (!q) return [];
+    const has = t => String(t || '').toLowerCase().includes(q);
+    const out = pages.filter(p => has(p.x));
+    for (const v of S.voices) if (has(v.name) || has(v.language)) out.push({ k: 'Giọng', x: v.name, run: () => go('#/voices', () => { S.voiceSel = v.id; }) });
+    for (const t of S.homeTakes || []) if (has(t.text)) out.push({ k: 'Bản đọc', x: t.text, run: () => go('#/speech', () => { S.speechText = t.text; if (t.voice) S.speechVoice = t.voice; }) });
+    for (const l of (S.langs && S.langs.tts) || []) if (has(l.name) || l.code.toLowerCase() === q) out.push({ k: 'Ngôn ngữ', x: l.name + ' · ' + l.code, run: () => go('#/speech', () => { S.speechLang = l.code; }) });
+    return out.slice(0, 40);
+  }
+  function draw() {
+    results.hidden = !input.value.trim();
+    results.replaceChildren(...(hits.length ? hits.map((r, i) => h('button', { type: 'button', role: 'option', class: i === cur ? 'on' : '', 'aria-selected': String(i === cur), onmousedown: e => { e.preventDefault(); r.run(); } }, h('span', { class: 'k' }, r.k), h('span', { class: 'x' }, r.x)))
+      : [h('div', { class: 'none' }, 'Không thấy kết quả cho "' + input.value.trim() + '"')]));
+    const on = results.querySelector('.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+  }
+  input.addEventListener('input', () => { hits = find(input.value); cur = hits.length ? 0 : -1; draw(); });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (hits.length) { cur = (cur + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length; draw(); } }
+    else if (e.key === 'Enter' && hits[cur]) hits[cur].run();
+    else if (e.key === 'Escape') { input.value = ''; hits = []; draw(); }
+  });
+  input.addEventListener('blur', () => setTimeout(() => { results.hidden = true; }, 120));
+  input.addEventListener('focus', () => { if (input.value.trim()) draw(); });
+  loadLangs();
+}
+
+PAGES.home = {
+  title: 'Tổng quan', noPanel: true,
+  async mount(panel, main) {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, animate = !reduce && !window.__entrancePlayed;
+    const root = h('div', { class: 'home' + (animate ? ' motion-pending' : '') });
+    let failsafe = animate ? setTimeout(() => root.classList.remove('motion-pending'), 2400) : 0;
+    main.append(root);
+    // design units: the stage is authored at 1374 x 666 (or 1025 x 918 when the area is tall); --u scales it to the main area
+    const fit = () => {
+      const w = main.clientWidth, hh = main.clientHeight; if (!w || !hh) return;
+      const desk = Math.min(w * 0.97 / 1374, hh * 0.95 / 666), tab = Math.min(w * 0.97 / 1025, hh * 0.95 / 918);
+      root.classList.toggle('tab', tab > desk * 1.04); root.style.setProperty('--u', Math.max(tab > desk * 1.04 ? tab : desk, 0.3) + 'px');
+    };
+    const ro = new ResizeObserver(fit); ro.observe(main); fit();
+    S.homeCleanup = () => { ro.disconnect(); clearTimeout(failsafe); };
+
+    const data = await Promise.race([homeData(), sleep(1500).then(() => null)]) || { voices: S.voices, takes: [], days: [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return { d, s: 0 }; }), week: 0 };
+    S.homeTakes = data.takes;
+    const open = (el, fn, label) => { el.tabIndex = 0; el.setAttribute('role', 'link'); el.setAttribute('aria-label', label); el.addEventListener('click', e => { if (!e.target.closest('button,input')) fn(); }); el.addEventListener('keydown', e => { if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); fn(); } }); return el; };
+
+    // card 1 — latest result (spec: notification toast)
+    const last = data.takes[0];
+    const notif = open(h('section', { class: 'mc notif', 'aria-label': 'Bản đọc mới nhất' },
+      h('div', { class: 'toast-wrap' }, h('div', { class: 'toast-ledge' }), h('div', { class: 'mtoast' }, HOME_SVG.sparkle(),
+        h('div', { class: 'tx' }, h('div', { class: 't1' }, last ? 'Đã tạo giọng đọc!' : 'Sẵn sàng đọc!'), h('div', { class: 't2' }, last ? last.text : 'Chưa có bản đọc nào. Bấm để đọc văn bản đầu tiên')),
+        h('div', { class: 't3' }, last ? new Date(tsMs(last.created)).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '')))),
+      () => go('#/speech'), 'Mở trang Đọc văn bản');
+
+    // card 2 — saved voices as chips (spec: integrations)
+    const vs = [...data.voices].sort((a, b) => a.name.length - b.name.length).slice(0, 5);
+    const chip = v => h('button', { class: 'mchip', type: 'button', title: v.name, onclick: () => go('#/voices', () => { S.voiceSel = v.id; }) },
+      h('span', null, v.name), h('i', { class: 'av', style: 'background:' + AV_BG[hashStr(v.id) % AV_BG.length] }, initials(v.name)));
+    const add = () => h('button', { class: 'mchip', type: 'button', onclick: () => go('#/voices', () => { S.voiceSel = null; S.voiceTab = 'clone'; }) }, h('span', null, 'Nhân bản giọng'), HOME_SVG.plus());
+    // two long names do not fit one row of pills: keep one per row rather than truncating both
+    const pair = r => r.length === 2 && r[0].name.length + r[1].name.length > 20 ? r.slice(0, 1) : r;
+    const rows = [vs.slice(0, 1), pair(vs.slice(1, 3)), pair(vs.slice(3, 5))].map(r => r.map(chip));
+    if (vs.length < 5) rows[Math.min(2, Math.floor((vs.length + 1) / 2))].push(add());
+    const connect = open(h('section', { class: 'mc connect', 'aria-label': 'Giọng nói đã lưu' },
+      h('h2', null, 'Giọng của bạn', h('br'), 'sẵn sàng.'), h('p', { class: 'sub' }, data.voices.length + ' giọng đã lưu · 646 ngôn ngữ'),
+      h('div', { class: 'chipset' }, rows.map((r, i) => h('div', { class: 'chip-row r' + (i + 1) }, r))),
+      h('button', { class: 'mchip chip-float', type: 'button', onclick: () => go('#/voices', () => { S.voiceSel = null; S.voiceTab = 'design'; }) }, h('span', null, 'Thiết kế'), HOME_SVG.pods())),
+      () => go('#/voices'), 'Mở trang Giọng nói');
+
+    // card 3 — hero
+    const bars = n => [...Array(n)].map((_, i) => h('i', { style: 'height:' + Math.round(18 + 78 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.6))) + '%' }));
+    const win = (cls, extra) => h('div', { class: 'win ' + cls }, h('div', { class: 'tb' }, h('i'), h('i'), h('i')), h('div', { class: 'wb' }, h('div', { class: 'strip' }), extra));
+    const automate = open(h('section', { class: 'mc automate', 'aria-label': 'Đọc văn bản' },
+      h('div', { class: 'pad' }, h('h2', null, h('span', { class: 'g' }, 'Nhân bản'), ' giọng nói.', h('br'), 'Đọc mọi ngôn ngữ.'),
+        h('p', { class: 'sub' }, 'OmniVoice chạy ngay trên máy bạn: đọc văn bản, lồng tiếng, sách nói.')),
+      h('div', { class: 'illo', 'aria-hidden': 'true' },
+        win('win-back', h('div', { class: 'wave' }, bars(26))),
+        win('win-front', [h('div', { class: 'wave' }, bars(30)), h('div', { class: 'lines' }, h('i'), h('i'), h('i'))]),
+        h('div', { class: 'pill-wf' }, h('span', { class: 'tick' }, HOME_SVG.check()), 'Đã đọc xong'),
+        h('div', { class: 'pill-ai' }, h('div', { class: 'sk' }, h('i'), h('i')), HOME_SVG.ai()),
+        HOME_SVG.cursor())),
+      () => go('#/speech'), 'Mở trang Đọc văn bản');
+
+    // card 4 — audio made over the last 7 days (spec: productivity insights); today is the gold bar
+    const max = Math.max(...data.days.map(d => d.s), 1);
+    const desc = data.days.map(d => DAY_VI[d.d.getDay()] + ' ' + fmtMin(d.s)).join(', ');
+    const insights = open(h('section', { class: 'mc insights', 'aria-label': 'Thống kê' },
+      h('span', { class: 'tag' }, 'Thống kê 7 ngày'), h('h2', null, fmtMin(data.week)), h('p', { class: 'sub' }, 'âm thanh đã tạo tuần này!'),
+      h('div', { class: 'chart', role: 'img', 'aria-label': 'Âm thanh đã tạo mỗi ngày: ' + desc },
+        data.days.map((d, i) => h('div', { class: 'col' }, h('div', { class: 'qbar' + (i === 6 ? ' top' : ''), style: 'height:calc(var(--u)*' + (43.2 + (265 - 43.2) * d.s / max).toFixed(1) + ')' }, d.s ? fmtShort(d.s) : '0'),
+          h('div', { class: 'day' }, i === 6 ? 'NAY' : DAY_VI[d.d.getDay()]))))),
+      () => go('#/speech'), 'Mở trang Đọc văn bản');
+
+    // card 5 — search everything
+    const input = h('input', { type: 'text', placeholder: 'Tìm giọng, bản đọc, ngôn ngữ, trang...', 'aria-label': 'Tìm kiếm', role: 'combobox', 'aria-autocomplete': 'list' });
+    const results = h('div', { class: 'sresults', role: 'listbox', hidden: true });
+    const search = h('section', { class: 'mc search', 'aria-label': 'Tìm kiếm' }, h('h2', null, 'Tìm mọi thứ', h('br'), 'tức thì'),
+      h('div', { class: 'bar-search' }, h('span', { class: 'mag' }, HOME_SVG.mag()), input, h('button', { class: 'mic', type: 'button', title: 'Chép lời từ âm thanh', 'aria-label': 'Chép lời', onclick: () => go('#/transcribe') }, HOME_SVG.mic()), results));
+    homeSearch(input, results);
+
+    root.append(h('div', { class: 'stage', role: 'main', 'aria-label': 'Tổng quan VVoice' }, notif, connect, automate, insights, search));
+    if (!animate) return;
+    window.__entrancePlayed = true;
+    await Promise.race([document.fonts ? document.fonts.ready : null, sleep(700)]);
+    clearTimeout(failsafe); root.classList.replace('motion-pending', 'entrance-run');
+    failsafe = setTimeout(() => root.classList.remove('entrance-run'), 1850);
   },
 };
 

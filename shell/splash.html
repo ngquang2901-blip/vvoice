@@ -2,25 +2,25 @@
 <html lang="vi"><head><meta charset="utf-8"><title>VVoice</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <style>
-html,body{margin:0;height:100%;background:#0b0b0c;color:#e8e8ea;font:14px/1.5 "Segoe UI",system-ui,sans-serif;-webkit-app-region:drag;user-select:none}
+html,body{margin:0;height:100%;background:radial-gradient(90% 70% at 6% 0%,rgba(226,236,200,.9) 0%,rgba(226,236,200,0) 70%),linear-gradient(168deg,#e2ebc9 0%,#e9f0c4 48%,#f0f4b8 78%,#f3f5b0 100%);color:#15201a;font:14px/1.5 "Segoe UI",system-ui,sans-serif;-webkit-app-region:drag;user-select:none}
 .wrap{height:100%;display:flex;flex-direction:column;justify-content:center;padding:0 56px;box-sizing:border-box}
-.brand{position:absolute;top:18px;left:22px;display:flex;align-items:center;gap:10px;font-weight:600}
+.brand{position:absolute;top:18px;left:22px;display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-.02em;font-size:15px}
 .logo{width:34px;height:34px;object-fit:contain}
-.pill{display:inline-flex;align-items:center;gap:8px;border:1px solid #26262a;background:#141416;border-radius:999px;padding:3px 10px;font-size:12px;color:#a1a1aa;width:max-content}
-.spin{width:12px;height:12px;border:2px solid #3b82f6;border-right-color:transparent;border-radius:50%;animation:s .8s linear infinite}
+.pill{display:inline-flex;align-items:center;gap:8px;background:#fff;box-shadow:0 0 0 2.8px rgba(0,0,0,.045);border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;color:#151515;width:max-content}
+.spin{width:12px;height:12px;border:2px solid #5f8b3e;border-right-color:transparent;border-radius:50%;animation:s .8s linear infinite}
 @keyframes s{to{transform:rotate(360deg)}}
-h1{font-size:26px;margin:14px 0 6px;font-weight:600}
-p{margin:0;color:#a1a1aa}
-.bar{height:4px;background:#1c1c1f;border-radius:4px;margin-top:22px;overflow:hidden}
-.bar>i{display:block;height:100%;width:0;background:#3b82f6;transition:width .4s}
-.detail{font:12px Consolas,monospace;color:#6b6b74;margin-top:10px;height:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.err h1{color:#f87171}.err .spin{display:none}
+h1{font-size:30px;margin:14px 0 6px;font-weight:800;letter-spacing:-.03em}
+p{margin:0;color:#1e2a1b}
+.bar{height:6px;background:rgba(21,32,26,.1);border-radius:99px;margin-top:22px;overflow:hidden}
+.bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#f2b705,#a8a422,#3d7a3e);transition:width .4s}
+.detail{font:12px Consolas,monospace;color:#4f5a48;margin-top:10px;height:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.err h1{color:#b3263e}.err .spin{display:none}
 .btns{margin-top:22px;display:none;gap:10px;-webkit-app-region:no-drag}.err .btns{display:flex}
-button{font:inherit;border-radius:8px;padding:7px 16px;border:1px solid #2a2a2e;background:#18181b;color:#e8e8ea;cursor:pointer}
-button.primary{background:#3b82f6;border-color:#3b82f6;color:#fff}
-.close{position:absolute;top:14px;right:16px;-webkit-app-region:no-drag;background:none;border:none;color:#6b6b74;font-size:18px;padding:4px 8px}
+button{font:inherit;font-weight:600;border-radius:999px;padding:8px 18px;border:0;box-shadow:0 0 0 3px rgba(0,0,0,.047);background:#fff;color:#131313;cursor:pointer}
+button.primary{background:#15201a;color:#fff}
+.close{position:absolute;top:14px;right:16px;-webkit-app-region:no-drag;background:none;border:none;box-shadow:none;color:#4f5a48;font-size:18px;padding:4px 8px}
 </style></head>
-<body><div class="brand"><img class="logo" src="logo.png" alt="">VVoice</div>
+<body><div class="brand"><img class="logo" src="logo-dark.png" alt="">VVoice</div>
 <button class="close" title="Thoát" onclick="shell.quit()">✕</button>
 <div class="wrap" id="w">
   <div class="pill"><span class="spin"></span><span id="state">Đang mở</span> <span id="elapsed"></span></div>
