@@ -11,9 +11,6 @@
 [data-theme=dark]{--bg:#0d1119;--text:#ece3cf;--muted:#a79c86;--line:rgba(212,175,90,.24);--gold:#d4af5a;--gold-grad:linear-gradient(180deg,#f0d590 0%,#d4af5a 50%,#b08936 100%);--on-gold:#1a1408;--card:#171d2a;--danger:#e3825d;
   --sky:radial-gradient(1px 1px at 12% 22%,rgba(240,213,144,.6) 50%,transparent 51%),radial-gradient(1px 1px at 70% 14%,#fff8 50%,transparent 51%),radial-gradient(1.3px 1.3px at 88% 40%,rgba(240,213,144,.5) 50%,transparent 51%),radial-gradient(1px 1px at 40% 80%,#fff6 50%,transparent 51%),radial-gradient(80% 70% at 85% 0%,rgba(212,175,90,.14),transparent 70%)}
 html,body{margin:0;height:100%;background:var(--sky),var(--bg);color:var(--text);font:14px/1.5 "Segoe UI",system-ui,sans-serif;-webkit-app-region:drag;user-select:none;overflow:hidden}
-body::before,body::after{content:"";position:absolute;left:0;right:0;height:12px;background:var(--gold);opacity:.5;
-  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='12' viewBox='0 0 22 12'%3E%3Cpath d='M0 11.2H22M2.5 11.2V1h14v7.4H8.2V4.6h4.6' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='square'/%3E%3C/svg%3E") repeat-x left center/22px 12px}
-body::before{top:62px}body::after{bottom:14px;transform:scaleY(-1)}
 .wrap{height:100%;display:flex;flex-direction:column;justify-content:center;padding:0 56px;box-sizing:border-box}
 .brand{position:absolute;top:14px;left:20px;display:flex;align-items:center;gap:12px;font:700 22px/1 "Cormorant Garamond",Georgia,serif;letter-spacing:.16em;text-transform:uppercase}
 .logo{width:40px;height:40px;object-fit:contain;filter:drop-shadow(0 2px 5px rgba(120,80,10,.3))}

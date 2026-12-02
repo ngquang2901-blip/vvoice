@@ -271,8 +271,8 @@ function recorder(onFile) {
   return h('div', { class: 'card', style: 'display:flex;flex-direction:column;align-items:center;gap:10px' }, rb, h('div', { class: 'row' }, time, status), h('div', { style: 'width:100%' }, field('Thiết bị thu', mic)), prev);
 }
 
-/* ---------- theme: light (Olympus marble) / dark (night) / follow Windows ---------- */
-const THEME_VI = { system: 'Theo Windows', light: 'Sáng · Olympus', dark: 'Tối · Đêm Olympus' };
+/* ---------- theme: light / dark / follow Windows ---------- */
+const THEME_VI = { system: 'Theo Windows', light: 'Sáng', dark: 'Tối' };
 const themeMode = () => localStorage.getItem('vv.theme') || 'system';
 function applyTheme() {
   const t = window.vvTheme ? window.vvTheme.pick() : 'light';

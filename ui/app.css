@@ -1,4 +1,4 @@
-/* VVoice — "Olympus" theme: marble & gold by day, night-blue & bronze at night.
+/* VVoice — light theme (marble & gold) and dark theme (night blue & bronze).
    Fonts (bundled, OFL): Cormorant Garamond for titles, Plus Jakarta Sans for UI text.
    Theme is chosen by [data-theme] on <html> (set by theme.js before first paint). */
 :root,[data-theme=light]{
@@ -11,8 +11,6 @@
   --gold-grad:linear-gradient(180deg,#e6c878 0%,#c99a3a 52%,#a8781f 100%);--on-gold:#22180a;
   --link:#1f4a75;--danger:#b4532a;--ok:#5d7a2e;--warn:#9a6a00;
   --shadow:0 1px 2px rgba(60,40,10,.06),0 8px 24px rgba(60,40,10,.07);--shadow-lg:0 24px 60px rgba(60,40,10,.18);
-  --rail:linear-gradient(90deg,rgba(255,255,255,.0) 0,rgba(255,255,255,.55) 50%,rgba(255,255,255,0) 100%);
-  --flute:rgba(120,90,40,.07);
   --texture:url(marble.svg);--texture-op:.55;--texture-blend:multiply;
 }
 [data-theme=dark]{
@@ -25,9 +23,7 @@
   --gold-grad:linear-gradient(180deg,#f0d590 0%,#d4af5a 50%,#b08936 100%);--on-gold:#1a1408;
   --link:#8fbde8;--danger:#e3825d;--ok:#a3c46a;--warn:#e6c15a;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.32);--shadow-lg:0 24px 60px rgba(0,0,0,.55);
-  --rail:linear-gradient(90deg,rgba(255,255,255,0) 0,rgba(212,175,90,.06) 50%,rgba(255,255,255,0) 100%);
-  --flute:rgba(212,175,90,.05);
-  /* night sky over Olympus: scattered stars + a faint glow */
+  /* night sky: scattered stars + a faint glow */
   --texture:radial-gradient(1px 1px at 12% 18%,rgba(240,213,144,.55) 50%,transparent 51%),radial-gradient(1px 1px at 68% 9%,rgba(255,255,255,.5) 50%,transparent 51%),radial-gradient(1.4px 1.4px at 84% 32%,rgba(240,213,144,.45) 50%,transparent 51%),radial-gradient(1px 1px at 36% 62%,rgba(255,255,255,.35) 50%,transparent 51%),radial-gradient(1px 1px at 91% 77%,rgba(255,255,255,.4) 50%,transparent 51%),radial-gradient(1.2px 1.2px at 22% 88%,rgba(240,213,144,.35) 50%,transparent 51%),radial-gradient(1px 1px at 55% 40%,rgba(255,255,255,.3) 50%,transparent 51%),radial-gradient(70% 55% at 50% -10%,rgba(212,175,90,.10),transparent 70%);
   --texture-op:1;--texture-blend:normal;
 }
@@ -35,8 +31,6 @@
   --serif:'Cormorant Garamond','Palatino Linotype',Palatino,Georgia,serif;
   --font:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
   --r:18px;--r2:10px;
-  /* Greek key (meander) band, used as a mask so it takes the theme's gold */
-  --meander:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='12' viewBox='0 0 22 12'%3E%3Cpath d='M0 11.2H22M2.5 11.2V1h14v7.4H8.2V4.6h4.6' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='square'/%3E%3C/svg%3E");
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.5 var(--font);overflow:hidden;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
@@ -51,12 +45,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 a{color:var(--link)}
 .muted{color:var(--muted)}.small{font-size:12px}
 svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.meander{height:9px;background:var(--gold);-webkit-mask:var(--meander) repeat-x left center/20px 9px;mask:var(--meander) repeat-x left center/20px 9px;opacity:.55}
 
-/* ---------- frame: the rail is a fluted column, the top bar doubles as the window title bar ---------- */
+/* ---------- frame: the top bar doubles as the window title bar ---------- */
 #app{display:grid;grid-template-columns:92px 1fr;height:100vh;min-width:1100px;min-height:700px;padding:0 10px 10px 0}
 .rail{display:flex;flex-direction:column;align-items:center;padding:10px 0 4px;gap:6px;position:relative;-webkit-app-region:drag}
-.rail::before{content:"";position:absolute;top:70px;bottom:52px;left:50%;width:56px;transform:translateX(-50%);border-radius:6px;background:repeating-linear-gradient(90deg,transparent 0 6px,var(--flute) 6px 8px),var(--rail);pointer-events:none}
 .rail>*{position:relative;-webkit-app-region:no-drag}
 .rail .logo{width:52px;height:52px;object-fit:contain;margin:0 0 10px;filter:drop-shadow(0 2px 6px rgba(120,80,10,.25));-webkit-app-region:drag}
 [data-theme=light] .rail .logo{filter:brightness(.78) saturate(1.25) drop-shadow(0 1px 1.5px rgba(80,50,0,.35))}
@@ -68,9 +60,8 @@ svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;str
 .dot{width:10px;height:10px;border-radius:50%;background:var(--danger);margin:6px 0 4px;box-shadow:0 0 0 3px var(--surface-solid),0 0 0 4px var(--line2)}
 .dot.ok{background:var(--ok)}.dot.cpu{background:var(--gold)}
 .shell{display:flex;flex-direction:column;min-width:0;min-height:0;gap:10px}
-.topbar{flex:none;height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 6px;position:relative;-webkit-app-region:drag}
+.topbar{flex:none;height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 6px;position:relative;-webkit-app-region:drag;border-bottom:1px solid var(--line)}
 .wco .topbar{padding-right:150px} /* room for the window buttons drawn by the OS over the title bar */
-.topbar::after{content:"";position:absolute;left:0;right:0;bottom:-9px;height:12px;background:var(--gold);-webkit-mask:var(--meander) repeat-x left center/22px 12px;mask:var(--meander) repeat-x left center/22px 12px;opacity:.4}
 .topbar h1{font:700 22px/1 var(--serif);letter-spacing:.14em;text-transform:uppercase;color:var(--text)}
 .topbar h1::before{content:"";display:inline-block;width:9px;height:9px;margin:0 12px 3px 2px;transform:rotate(45deg);background:var(--gold-grad);vertical-align:middle}
 .topright{display:flex;gap:8px;align-items:center}
@@ -91,8 +82,6 @@ svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;str
 .card h3{font:700 19px/1.2 var(--serif);letter-spacing:.01em;margin-bottom:10px;display:flex;align-items:center;gap:9px}
 .step{width:24px;height:24px;border-radius:50%;background:var(--gold-grad);color:var(--on-gold);font:700 15px/1 var(--serif);font-variant-numeric:lining-nums;display:grid;place-items:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
 .page-h{font:700 32px/1.15 var(--serif);letter-spacing:.005em;margin-bottom:4px;color:var(--text)}
-.page-h::after{content:"";display:block;width:176px;height:12px;margin-top:8px;background:var(--gold);-webkit-mask:var(--meander) repeat-x left center/22px 12px;mask:var(--meander) repeat-x left center/22px 12px;opacity:.75}
-.empty .page-h::after{margin-left:auto;margin-right:auto}
 .empty svg.ic{color:var(--gold)}
 .page-s{color:var(--muted);margin:8px 0 18px;font-size:14.5px}
 .empty{color:var(--muted);text-align:center;padding:30px 10px;font-style:italic}
@@ -184,8 +173,7 @@ code{font-family:ui-monospace,Consolas,monospace;background:var(--gold-soft);bor
 
 /* ---------- overlays ---------- */
 .modal-bg{position:fixed;inset:0;background:rgba(10,12,18,.45);backdrop-filter:blur(5px);display:grid;place-items:center;z-index:50}
-.modal{position:relative;background:var(--surface-solid);border:1px solid var(--line2);border-radius:var(--r);padding:28px 24px 22px;width:480px;max-width:92vw;box-shadow:var(--shadow-lg);overflow:hidden}
-.modal::before{content:"";position:absolute;left:0;right:0;top:8px;height:12px;background:var(--gold);-webkit-mask:var(--meander) repeat-x left center/22px 12px;mask:var(--meander) repeat-x left center/22px 12px;opacity:.45}
+.modal{position:relative;background:var(--surface-solid);border:1px solid var(--line2);border-radius:var(--r);padding:24px;width:480px;max-width:92vw;box-shadow:var(--shadow-lg);overflow:hidden}
 .modal h2{font:700 24px/1.2 var(--serif);margin-bottom:8px}.modal p{color:var(--muted);margin-bottom:14px}
 .modal .row{justify-content:flex-end;margin-top:14px}
 .toasts{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:10px;z-index:90}

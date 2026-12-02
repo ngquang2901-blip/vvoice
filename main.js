@@ -18,7 +18,7 @@ fs.mkdirSync(LOGS, { recursive: true });
 
 let splash, win, engine, engineUrl, quitting = false;
 
-// Theme (light "Olympus" / dark "night"): the UI owns the choice; the shell mirrors it in the title bar, window background and splash.
+// Theme (light / dark): the UI owns the choice; the shell mirrors it in the title bar, window background and splash.
 const THEME_FILE = path.join(DATA, "theme.json");
 const THEMES = { light: { color: "#ebe4d5", symbol: "#231d15" }, dark: { color: "#0d1119", symbol: "#ece3cf" } };
 const TITLEBAR_H = 52;
