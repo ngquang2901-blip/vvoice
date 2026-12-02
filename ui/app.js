@@ -50,9 +50,9 @@ const fmtSize = mb => mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : Math.round(m
 const fmtDate = v => { const d = new Date(typeof v === 'number' && v < 1e12 ? v * 1000 : v); return isNaN(d) ? '' : d.toLocaleString('vi-VN'); };
 const firstArray = (o, ...keys) => { if (Array.isArray(o)) return o; for (const k of keys) if (o && Array.isArray(o[k])) return o[k]; for (const k in o || {}) if (Array.isArray(o[k])) return o[k]; return []; };
 
-function toast(msg, type) {
-  const t = h('div', { class: 'toast ' + (type || ''), role: 'status' }, msg);
-  $('#toasts').append(t); setTimeout(() => t.remove(), 4500);
+function toast(msg, type, onclick) {
+  const t = h('div', { class: 'toast ' + (type || '') + (onclick ? ' click' : ''), role: 'status', onclick: onclick ? () => { t.remove(); onclick(); } : null }, msg);
+  $('#toasts').append(t); setTimeout(() => t.remove(), onclick ? 9000 : 4500);
 }
 function modal(title, bodyNodes, actions, onclose) {
   const bg = h('div', { class: 'modal-bg', onmousedown: e => { if (e.target === bg) close(); } });
@@ -787,7 +787,7 @@ PAGES.transcribe = {
 };
 
 /* ================= Cài đặt ================= */
-const SECS = [['general', 'Chung'], ['omni', 'Cách đọc (OmniVoice)'], ['models', 'Model'], ['ai', 'Dịch bằng AI'], ['storage', 'Bộ nhớ'], ['about', 'Giới thiệu']];
+const SECS = [['general', 'Chung'], ['update', 'Cập nhật'], ['omni', 'Cách đọc (OmniVoice)'], ['models', 'Model'], ['ai', 'Dịch bằng AI'], ['storage', 'Bộ nhớ'], ['about', 'Giới thiệu']];
 const ATTR = 'Built with Higgs Materials licensed from Boson AI USA, Inc., Copyright Boson AI USA, Inc., All Rights Reserved and Meta Llama 3 licensed under the Meta Llama 3 Community License, Copyright Meta Platforms, Inc., All Right Reserved. based on Meta Llama 3';
 PAGES.settings = {
   title: 'Cài đặt',
@@ -847,6 +847,7 @@ PAGES.settings = {
       if (sec === 'omni') col.append(h('p', { class: 'page-s', style: 'margin-top:0' }, 'Chỉnh cách OmniVoice đọc. Áp dụng cho mọi trang: Đọc văn bản, Thiết kế giọng, Lồng tiếng, Sách nói. Không chắc thì cứ để mặc định.'), h('div', { class: 'card' }, paramsPanel()));
       if (sec === 'storage') col.append(h('div', { class: 'card' }, h('div', { class: 'lbl' }, 'Thư mục dữ liệu'), h('p', { style: 'word-break:break-all;margin:4px 0 12px' }, st.data_dir || ''),
         h('div', { class: 'row wrap' }, window.vc && window.vc.showItemInFolder ? btn('Mở thư mục', { icon: 'folder', onclick: () => window.vc.showItemInFolder(st.data_dir) }) : null, btn('Giải phóng bộ nhớ GPU', { onclick: e => busy(e.currentTarget, async () => { await api('/model/unload', { method: 'POST' }); toast('Đã giải phóng model khỏi GPU', 'ok'); }) }))));
+      if (sec === 'update') col.append(updateCard());
       if (sec === 'about') col.append(h('div', { class: 'card' }, h('p', null, 'VVoice · phiên bản ' + ((S.health && S.health.version) || '?') + (window.vc && window.vc.version ? ' (ứng dụng ' + window.vc.version + ')' : '')),
           h('p', { class: 'muted', style: 'margin-top:8px' }, 'Bản cá nhân, phi thương mại: trọng số OmniVoice là CC-BY-NC. Không dùng cho việc kiếm tiền (kênh bật kiếm tiền, khách hàng, bán lại). Chỉ clone giọng khi có sự đồng ý của chủ giọng.')),
         h('div', { class: 'card' }, h('h3', null, 'Ghi công'), h('p', { class: 'attr' }, ATTR), h('p', { class: 'attr', style: 'margin-top:10px' }, 'OmniVoice (k2-fsa; mã nguồn Apache-2.0, trọng số model CC-BY-NC — chỉ dùng phi thương mại) · faster-whisper (MIT) · Demucs (MIT) · Argos Translate (MIT) · FFmpeg (LGPL)')));
@@ -867,6 +868,44 @@ PAGES.settings = {
   },
 };
 
+/* ---------- updates (releases of the private GitHub repo, read with this machine's GitHub login) ---------- */
+const ipcMsg = e => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+function markUpdate(u) { S.update = u; const a = $('#rail a[data-k=settings]'); if (a) a.classList.toggle('has-update', !!(u && u.newer)); }
+function updateCard() {
+  const box = h('div', { class: 'card' });
+  if (!window.vc || !window.vc.checkUpdate) { box.append(h('p', { class: 'muted' }, 'Chỉ cập nhật được trong app VVoice (không phải trình duyệt).')); return box; }
+  const status = h('div', { class: 'upd-status' }), extra = h('div');
+  const checkBtn = btn('Kiểm tra lại', { cls: 'sm', icon: 'search' });
+  const show = u => {
+    markUpdate(u); extra.replaceChildren();
+    if (!u.latest) { status.replaceChildren(h('b', null, 'Chưa có bản phát hành nào'), h('div', { class: 'muted small' }, 'Bạn đang dùng ' + u.current + '.')); return; }
+    if (!u.newer) { status.replaceChildren(h('b', null, 'Bạn đang dùng bản mới nhất'), h('div', { class: 'muted small' }, 'Phiên bản ' + u.current + '.')); return; }
+    status.replaceChildren(h('b', null, 'Có bản mới: ' + u.latest), h('div', { class: 'muted small' }, 'Đang dùng ' + u.current + (u.date ? ' · phát hành ' + fmtDate(u.date) : '') + (u.size ? ' · tải ' + fmtSize(u.size / 1048576) : '')));
+    const go = btn('Cập nhật ngay', { cls: 'primary', icon: 'dl' }), prog = h('div');
+    go.addEventListener('click', () => busy(go, async () => {
+      checkBtn.disabled = true; const p = progressBox(); prog.replaceChildren(p);
+      try {
+        await window.vc.installUpdate(f => p.set(f, f < 1 ? 'Đang tải bản ' + u.latest + '…' : 'Đang cài…'));
+        p.set(1, 'Đang cài, VVoice sẽ tự đóng và mở lại sau ít giây…');
+      } catch (e) { prog.replaceChildren(); checkBtn.disabled = false; throw { message: ipcMsg(e) }; }
+    }));
+    extra.append(u.notes ? h('div', { class: 'upd-notes' }, h('div', { class: 'lbl' }, 'Có gì mới'), h('p', null, u.notes)) : null, h('div', { class: 'row', style: 'margin-top:12px' }, go), prog,
+      h('p', { class: 'muted small', style: 'margin-top:10px' }, 'Giọng, bản đọc và cài đặt của bạn được giữ nguyên.'));
+  };
+  const check = () => busy(checkBtn, async () => {
+    status.replaceChildren(h('span', { class: 'muted' }, 'Đang kiểm tra…')); extra.replaceChildren();
+    try { show(await window.vc.checkUpdate()); } catch (e) { status.replaceChildren(h('b', null, 'Không kiểm tra được'), h('div', { class: 'muted small' }, ipcMsg(e))); }
+  });
+  checkBtn.addEventListener('click', check);
+  box.append(h('div', { class: 'row', style: 'align-items:flex-start' }, h('div', { class: 'grow' }, status), checkBtn), extra);
+  if (S.update) show(S.update); else check();
+  return box;
+}
+async function checkUpdateQuietly() {
+  if (!window.vc || !window.vc.checkUpdate) return;
+  try { const u = await window.vc.checkUpdate(); markUpdate(u); if (u.newer) toast('Có bản mới ' + u.latest + '. Bấm để cập nhật.', 'ok', () => { S.setSec = 'update'; location.hash = '#/settings'; route(); }); } catch (e) { /* offline or not logged in: the Settings page says why */ }
+}
+
 /* ---------- boot ---------- */
 buildRail();
 $('#themeBtn').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
@@ -874,4 +913,5 @@ applyTheme();
 $('#retry').addEventListener('click', () => refreshHealth().then(route));
 window.addEventListener('hashchange', route);
 refreshHealth().then(() => api('/settings').then(s => { S.settings = s; }).catch(() => {})).finally(route);
+setTimeout(checkUpdateQuietly, 5000);
 setInterval(refreshHealth, 15000);

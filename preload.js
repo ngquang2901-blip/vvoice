@@ -9,4 +9,6 @@ contextBridge.exposeInMainWorld("vc", {
   restartEngine: () => ipcRenderer.invoke("restart-engine"),
   onEngineExit: (fn) => ipcRenderer.on("engine-exit", () => fn()),
   setTheme: (t) => ipcRenderer.invoke("set-theme", t),
+  checkUpdate: () => ipcRenderer.invoke("update-check"),
+  installUpdate: (onProgress) => { ipcRenderer.removeAllListeners("update-progress"); ipcRenderer.on("update-progress", (_, f) => onProgress(f)); return ipcRenderer.invoke("update-install"); },
 });

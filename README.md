@@ -25,6 +25,7 @@ npm ci && node node_modules/electron/install.js     # npm 11 chặn script cài 
 npx electron .                       # lần đầu: uv cài Python 3.12 + requirements.lock.txt vào %APPDATA%\VVoice\runtime
 npx electron-builder --win dir       # ra release\win-unpacked (thử nhanh)
 npx electron-builder --win nsis      # ra release\VVoice-<version>-setup.exe; cài: VVoice-<version>-setup.exe /S (Start Menu + Desktop + gỡ cài trong Settings)
+python tools/publish_release.py      # sau khi commit + push: đăng bản cài lên GitHub Releases (repo riêng tư) để nút Cập nhật trong app thấy
 ```
 Kiểm thử (engine đang chạy): `python tools/selfcheck.py` (không cần GPU) · `python tools/e2e.py` (chạy trọn mọi chức năng qua API, tự dọn).
 

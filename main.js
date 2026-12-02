@@ -174,6 +174,69 @@ ipcMain.handle("restart-engine", async () => {
   return engineUrl;
 });
 
-app.whenReady().then(() => boot());
+// ---------- updates: latest release of the private GitHub repo ----------
+// The repo is private, so the app borrows this machine's GitHub login from Git Credential Manager (the same one `git push` uses).
+// The token stays in this process and is only sent to api.github.com.
+const REPO = "ngquang2901-blip/vvoice";
+const newer = (a, b) => { // 1.2.10 > 1.2.9; 1.3.0 > 1.3.0-test.1
+  const p = (v) => { const [main, pre] = String(v).replace(/^v/, "").split("-"); return [...main.split(".").map(Number), pre ? 0 : 1]; };
+  const x = p(a), y = p(b);
+  for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+};
+let ghTokenCache = null;
+function ghToken() {
+  if (ghTokenCache) return ghTokenCache;
+  const r = spawnSync("git", ["-c", "credential.helper=", "-c", "credential.helper=manager", "credential", "fill"],
+    { input: "protocol=https\nhost=github.com\n\n", encoding: "utf8", windowsHide: true, timeout: 120000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
+  const m = /^password=(.+)$/m.exec(r.stdout || "");
+  if (r.error || !m) throw new Error("Chưa đăng nhập GitHub trên máy này (Git Credential Manager), nên không đọc được bản cập nhật của repo riêng tư.");
+  return (ghTokenCache = m[1].trim());
+}
+async function gh(url, opts = {}) {
+  const r = await fetch(url, { ...opts, headers: { Authorization: `Bearer ${ghToken()}`, "X-GitHub-Api-Version": "2022-11-28", ...(opts.headers || {}) } });
+  if (r.status === 401) ghTokenCache = null;
+  return r;
+}
+async function latestRelease() {
+  const r = await gh(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(20000) });
+  if (r.status === 404) return { rel: null, asset: null }; // no release published yet
+  if (!r.ok) throw new Error(`Không kiểm tra được bản mới (GitHub trả HTTP ${r.status})`);
+  const rel = await r.json();
+  return { rel, asset: (rel.assets || []).find((a) => /-setup\.exe$/i.test(a.name)) };
+}
+ipcMain.handle("update-check", async () => {
+  const { rel, asset } = await latestRelease();
+  const latest = rel ? rel.tag_name.replace(/^v/, "") : null;
+  return { current: app.getVersion(), latest, newer: !!(rel && asset && newer(latest, app.getVersion())), notes: rel ? rel.body || "" : "",
+           date: rel ? rel.published_at : null, size: asset ? asset.size : 0 };
+});
+ipcMain.handle("update-install", async (e) => {
+  const { rel, asset } = await latestRelease();
+  if (!rel || !asset || !newer(rel.tag_name, app.getVersion())) throw new Error("Đang dùng bản mới nhất");
+  const file = path.join(app.getPath("temp"), asset.name);
+  // private asset: ask the API for the binary; it redirects to a signed download URL (fetch drops the token on that cross-origin hop)
+  const r = await gh(asset.url, { headers: { Accept: "application/octet-stream" }, signal: AbortSignal.timeout(30 * 60000) });
+  if (!r.ok) throw new Error(`Tải bản cập nhật lỗi (HTTP ${r.status})`);
+  const out = fs.createWriteStream(file), hash = crypto.createHash("sha256"); let got = 0;
+  for await (const chunk of r.body) {
+    out.write(chunk); hash.update(chunk); got += chunk.length;
+    e.sender.send("update-progress", got / asset.size);
+  }
+  await new Promise((res, rej) => out.end((err) => (err ? rej(err) : res())));
+  // a cut download or a swapped file must never run
+  if (got !== asset.size) throw new Error("Tải bản cập nhật bị thiếu, hãy thử lại");
+  if (asset.digest && asset.digest !== "sha256:" + hash.digest("hex")) throw new Error("File cập nhật không khớp mã kiểm tra, đã huỷ");
+  // silent install over the current one (voices, settings and data in %APPDATA% stay), then the installer starts the app again
+  spawn(file, ["/S", "--force-run"], { detached: true, stdio: "ignore" }).unref();
+  setTimeout(() => app.quit(), 500);
+  return true;
+});
+
+app.whenReady().then(() => {
+  // the updater leaves its downloaded setup.exe in temp: remove old ones once the new version runs
+  try { for (const f of fs.readdirSync(app.getPath("temp")).filter((n) => /^VVoice-.*-setup\.exe$/i.test(n))) fs.rm(path.join(app.getPath("temp"), f), { force: true }, () => {}); } catch {}
+  boot();
+});
 app.on("before-quit", () => { quitting = true; stopEngine(); });
 app.on("window-all-closed", () => app.quit());
