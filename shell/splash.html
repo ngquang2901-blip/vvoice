@@ -18,7 +18,6 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;background:ur
 .wrap{position:relative;height:100%;display:flex;flex-direction:column;justify-content:center;padding:0 56px;box-sizing:border-box}
 .brand{position:absolute;top:16px;left:20px;display:flex;align-items:center;gap:10px;font:400 24px/1 Anton,Impact,sans-serif;letter-spacing:.03em;text-transform:uppercase;z-index:1}
 .logo{width:38px;height:38px;object-fit:contain}
-[data-theme=dark] .logo{content:url(logo.png)}
 .star{position:absolute;right:58px;top:96px;width:64px;height:64px;background:var(--ink);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C12.9 8.2 15.8 11.1 24 12C15.8 12.9 12.9 15.8 12 24C11.1 15.8 8.2 12.9 0 12C8.2 11.1 11.1 8.2 12 0Z'/%3E%3C/svg%3E") center/contain no-repeat;opacity:.9}
 .star.s{right:132px;top:70px;width:22px;height:22px;opacity:.6}
 .pill{display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;color:var(--muted);width:max-content}
@@ -39,11 +38,11 @@ button.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)
 :root:not([data-theme=dark]) h1{font:italic 600 46px/1.1 "Cormorant Garamond",Georgia,serif;text-transform:none}
 :root:not([data-theme=dark]) .brand{font:italic 600 26px/1 "Cormorant Garamond",Georgia,serif;text-transform:none;letter-spacing:.01em}
 :root:not([data-theme=dark]) button{border-radius:999px}
-:root:not([data-theme=dark]) .logo{filter:drop-shadow(0 0 10px #fff)}
+:root:not([data-theme=dark]) .logo{filter:drop-shadow(0 2px 6px rgba(90,60,20,.18))}
 [data-theme=dark] button{border-radius:999px;text-transform:uppercase;letter-spacing:.06em;font-weight:800}
 .logo{width:46px;height:46px}
 /* motion: logo breathes (light: glow, dark: slow flicker), text rises in, stars twinkle */
-@keyframes breathe{50%{transform:scale(1.06);filter:drop-shadow(0 0 16px #fff) drop-shadow(0 0 4px #fff)}}
+@keyframes breathe{50%{transform:scale(1.06);filter:drop-shadow(0 0 10px rgba(255,190,70,.6))}}
 @keyframes flicker{0%,100%{opacity:1}46%{opacity:1}48%{opacity:.55}50%{opacity:1}53%{opacity:.75}55%{opacity:1}}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}}
 @keyframes twinkle{50%{opacity:.25;transform:scale(.8) rotate(20deg)}}
@@ -53,7 +52,7 @@ button.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)
 .star{animation:twinkle 3s ease-in-out infinite}.star.s{animation-delay:1.2s}
 @media (prefers-reduced-motion:reduce){.spin,.logo,.star,.wrap>*{animation:none!important}}
 </style></head>
-<body><div class="brand"><img class="logo" src="logo-dark.png" alt="">VVoice</div>
+<body><div class="brand"><img class="logo" src="logo-star.png" alt="">VVoice</div>
 <button class="close" title="Thoát" onclick="shell.quit()">✕</button>
 <div class="star" aria-hidden="true"></div><div class="star s" aria-hidden="true"></div>
 <div class="wrap" id="w">

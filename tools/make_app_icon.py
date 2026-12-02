@@ -4,10 +4,12 @@ the gold four-point star held by purple hands, on a black rounded tile.
   build/icon.png (512) and build/icon.ico (16-256); small sizes (<=48) use a closer crop of the
   eye and hands, because the thin star rays vanish at that size.
   build/logo-src/app-icon-preview.png   check sheet (on light and dark backgrounds)
+  ui/logo-star.png, shell/logo-star.png  the same star cut out of its black background (rail + splash logo, both themes)
 Run: bin/uv.exe run --quiet --no-project --with pillow --with numpy python tools/make_app_icon.py
 """
 import os
 
+import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -52,4 +54,17 @@ for n in sizes:
     t = tile(n)
     sheet.alpha_composite(t, (x, 5)); sheet.alpha_composite(t, (x, 275)); x += n + 10
 sheet.save(os.path.join(ROOT, "build", "logo-src", "app-icon-preview.png"))
+
+# cut-out: the shapes (gold star, purple hands) stay fully opaque so the dark hands still read on the light theme;
+# only the black background and the faint outer glow become transparent
+art = np.asarray(crop(800)).astype(np.float32)
+lum = art.max(2)
+alpha = np.clip((lum - 18) / (70 - 18), 0, 1)
+rgba = np.dstack([art, alpha * 255]).astype(np.uint8)
+cut = Image.fromarray(rgba, "RGBA")
+ys, xs = np.nonzero(alpha > 0.05)
+h = max(xs.max() - 400, 400 - xs.min(), ys.max() - 400, 400 - ys.min()) + 6
+cut = cut.crop((400 - h, 400 - h, 400 + h, 400 + h)).resize((256, 256), Image.LANCZOS)
+for d in ("ui", "shell"):
+    cut.save(os.path.join(ROOT, d, "logo-star.png"), optimize=True)
 print("ok")
