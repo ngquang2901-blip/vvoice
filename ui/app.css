@@ -56,6 +56,19 @@ a{color:var(--link)}
 .muted{color:var(--muted)}.small{font-size:12px}
 svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:var(--stroke);stroke-linecap:round;stroke-linejoin:round;flex:none}
 /* icons with two drawings: angel (light) / fallen angel (dark) */
+/* voices: hooded figure with a spiked ring; drawn a little bigger (same box) so it reads at rail size.
+   Hover: the ring turns (light) / shatters into shards (dark) */
+.rail a[data-k=voices] svg.ic{width:26px!important;height:26px!important;margin:-2px;overflow:visible}
+.vv-ring,.vv-shard{transform-box:view-box;transform-origin:12px 9.4px}
+.vv-shard{transition:transform .45s var(--ease-spring),opacity .45s}
+.rail a:hover .vv-ring{animation:vv-spin 5s linear infinite}
+@keyframes vv-spin{to{transform:rotate(360deg)}}
+.rail a:hover .vv-shard{opacity:.85}
+.rail a:hover .vv-shard.s0{transform:translate(-2.6px,-1px) rotate(-16deg)}
+.rail a:hover .vv-shard.s1{transform:translate(.6px,-2.8px) rotate(10deg)}
+.rail a:hover .vv-shard.s2{transform:translate(2.8px,.4px) rotate(18deg)}
+.rail a:hover .vv-shard.s3{transform:translate(-2.4px,2px) rotate(-20deg)}
+@media (prefers-reduced-motion:reduce){.rail a:hover .vv-ring{animation:none}.vv-shard{transition:none}}
 [data-theme=dark] svg .ic-l,:root:not([data-theme=dark]) svg .ic-d{display:none}
 
 /* ---------- frame: the top bar doubles as the window title bar ---------- */
