@@ -55,6 +55,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 a{color:var(--link)}
 .muted{color:var(--muted)}.small{font-size:12px}
 svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:var(--stroke);stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* icons with two drawings: angel (light) / fallen angel (dark) */
+[data-theme=dark] svg .ic-l,:root:not([data-theme=dark]) svg .ic-d{display:none}
 
 /* ---------- frame: the top bar doubles as the window title bar ---------- */
 #app{display:grid;grid-template-columns:92px 1fr;height:100vh;min-width:1100px;min-height:700px;padding:0 10px 10px 0}

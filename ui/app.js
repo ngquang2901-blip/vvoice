@@ -23,9 +23,9 @@ function h(tag, props, ...kids) {
 }
 const P = {
   voices: '<ellipse cx="12" cy="3.6" rx="4.6" ry="1.5"/><circle cx="12" cy="10" r="3.6"/><path d="M4.5 21c0-4 3.4-6.2 7.5-6.2s7.5 2.2 7.5 6.2"/>',
-  speech: '<path d="M4 10v4M8 6v12M12 3v18M16 8v8M20 11v2"/>',
-  dub: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>',
-  book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/>',
+  speech: '<path d="M2.5 12h8.5"/><path d="M11 12l6-5v10z"/><path d="M5.2 10.6v2.8"/><path d="M19.6 9.6c.8.9.8 4 0 4.8M21.6 7.6c1.6 2 1.6 6.8 0 8.8"/>',
+  dub: '<path d="M3.2 4.5h9.6a1.7 1.7 0 0 1 1.7 1.7v5a1.7 1.7 0 0 1-1.7 1.7H8.2L5 15.6v-2.7H3.2a1.7 1.7 0 0 1-1.7-1.7v-5a1.7 1.7 0 0 1 1.7-1.7z"/><path d="M16.8 9.3h3.5a1.7 1.7 0 0 1 1.7 1.7v5a1.7 1.7 0 0 1-1.7 1.7H19v2.7l-3.2-2.7h-4.1a1.7 1.7 0 0 1-1.7-1.7v-.9"/>',
+  book: '<path d="M12 8.6c-2.1-1.6-5-2-8.5-1.5v11.2c3.5-.5 6.4-.1 8.5 1.5 2.1-1.6 5-2 8.5-1.5V7.1c-3.5-.5-6.4-.1-8.5 1.5z"/><path d="M12 8.6v11.2"/><path d="M12 2.2v2.4M7.4 3.2l1 1.9M16.6 3.2l-1 1.9"/>',
   mic: '<path d="M20 3.5C12.5 4.2 7.6 8.8 5.6 16.5L4.5 20.5"/><path d="M20 3.5c-.6 5.8-4.6 10.4-10.9 11.6M8.5 11.5h5.5"/>',
   gear: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   micro: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
@@ -40,7 +40,15 @@ const P = {
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   wave: '<path d="M3 12h2l2-6 4 12 3-9 2 3h5"/>', sun: '<path d="M12 2.5c.7 6.2 3.3 8.8 9.5 9.5-6.2.7-8.8 3.3-9.5 9.5-.7-6.2-3.3-8.8-9.5-9.5 6.2-.7 8.8-3.3 9.5-9.5z"/>', moon: '<path d="M18.5 15.2A7.8 7.8 0 1 1 10.3 4a6.3 6.3 0 0 0 8.2 11.2z"/><path d="M18 3.5l.5 1.6 1.6.5-1.6.5-.5 1.6-.5-1.6-1.6-.5 1.6-.5z"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
 };
-const icon = (n, size) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic'); s.setAttribute('aria-hidden', 'true'); if (size) { s.style.width = s.style.height = size + 'px'; } s.innerHTML = P[n] || ''; return s; }; // P is a static, trusted table
+const P_DARK = { // fallen-angel versions of the navigation icons (broken halo, jagged wave, cracked film, moon book, falling feather, thorn ring)
+  voices: '<path d="M14.3 2.3A4.6 1.5 0 1 1 9.04 2.45"/><path d="M17.9 5.4l1.2 1.3M19.6 3.2l.9.4"/><circle cx="12" cy="10" r="3.6"/><path d="M4.5 21c0-4 3.4-6.2 7.5-6.2s7.5 2.2 7.5 6.2"/>',
+  speech: '<path d="M2 12h3l2-5.5 3 11 3-15 3 17 2.5-7.5H22"/>',
+  dub: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h3M3 15h3M18 9h3M18 15h3"/><path d="M13.6 4 10.2 10.6h3.9L10.4 20"/>',
+  book: '<path d="M5 20.5V4.6A1.6 1.6 0 0 1 6.6 3H19v15.6H6.6A1.6 1.6 0 0 0 5 20.2"/><path d="M5 20.4A1.6 1.6 0 0 0 6.6 22H19"/><path d="M14.6 6.6a3.7 3.7 0 1 0 1.6 6.4 3.1 3.1 0 0 1-1.6-6.4z"/>',
+  mic: '<g transform="rotate(180 12 12)"><path d="M20 3.5C12.5 4.2 7.6 8.8 5.6 16.5L4.5 20.5"/><path d="M20 3.5c-.6 5.8-4.6 10.4-10.9 11.6M8.5 11.5h5.5"/></g>',
+  gear: '<path d="M12.00 1.80L14.53 5.90L19.21 4.79L18.10 9.47L22.20 12.00L18.10 14.53L19.21 19.21L14.53 18.10L12.00 22.20L9.47 18.10L4.79 19.21L5.90 14.53L1.80 12.00L5.90 9.47L4.79 4.79L9.47 5.90Z"/><circle cx="12" cy="12" r="3.1"/>',
+};
+const icon = (n, size) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic'); s.setAttribute('aria-hidden', 'true'); if (size) { s.style.width = s.style.height = size + 'px'; } s.innerHTML = P_DARK[n] ? '<g class="ic-l">' + P[n] + '</g><g class="ic-d">' + P_DARK[n] + '</g>' : (P[n] || ''); return s; }; // P is a static, trusted table
 const btn = (label, o = {}) => h('button', { class: 'btn ' + (o.cls || ''), type: 'button', 'aria-label': o.aria || label || null, title: o.title || null, onclick: o.onclick, disabled: o.disabled }, o.icon ? icon(o.icon) : null, label);
 const initials = n => (String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('') || '?').toUpperCase();
 const srtT = s => { const ms = Math.round(Math.max(0, +s || 0) * 1000), p = (n, w = 2) => String(n).padStart(w, '0'); return p(Math.floor(ms / 3600000)) + ':' + p(Math.floor(ms / 60000) % 60) + ':' + p(Math.floor(ms / 1000) % 60) + ',' + p(ms % 1000, 3); };
