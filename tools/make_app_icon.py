@@ -1,45 +1,39 @@
-"""VVoice app icon (window, taskbar, shortcut, installer) from build/logo-src/app-icon-star.png:
-the gold four-point star held by purple hands, on a black rounded tile.
+"""VVoice app icon + in-app logo from build/logo-src/app-icon-eyestar.png (eight-point ink star with a swirling eye).
+(The earlier star-with-hands icon came from app-icon-star.png; see git history for its script.)
 
-  build/icon.png (512) and build/icon.ico (16-256); small sizes (<=48) use a closer crop of the
-  eye and hands, because the thin star rays vanish at that size.
-  build/logo-src/app-icon-preview.png   check sheet (on light and dark backgrounds)
-  ui/logo-star.png, shell/logo-star.png  the same star cut out of its black background (rail + splash logo, both themes)
+  build/icon.png (512), build/icon.ico (16-256)   the drawing on its paper, rounded tile; <=48 px uses a closer crop
+                                                  (eye + star body) because the hair-thin rays vanish at that size
+  ui/logo-eye/*.png, shell/logo-eye/*.png         white alpha masks (CSS paints them in the text colour) in layers for
+                                                  the always-on "radiating" animation: rays, body, pupil (turns), full (echo)
+  ui/logo-eye/tile-64.png                         favicon
+  build/logo-src/app-icon-preview.png             check sheet
 Run: bin/uv.exe run --quiet --no-project --with pillow --with numpy python tools/make_app_icon.py
 """
 import os
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageEnhance
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = Image.open(os.path.join(ROOT, "build", "logo-src", "app-icon-star.png")).convert("RGB")
-CX, CY = 368, 429                              # the star's centre (the eye)
+SRC = Image.open(os.path.join(ROOT, "build", "logo-src", "app-icon-eyestar.png")).convert("RGB")
+CX, CY = 600, 588          # star centre
+PX, PY, PR = 600, 568, 70  # pupil (swirl) disc
 
 
-def crop(side):
+def crop(img, side, cx=CX, cy=CY):
     h = side // 2
-    canvas = Image.new("RGB", (side, side), (0, 0, 0))
-    canvas.paste(SRC, (h - CX, h - CY))
-    return canvas
+    return img.crop((cx - h, cy - h, cx + h, cy + h))
 
 
-FULL = crop(660)                               # whole star; the thin ray tips run off the tile edge
-CLOSE = crop(470)                              # eye + hands
-
-
+# ---------- app icon (static: Windows can't animate it) ----------
 def tile(size):
     s = size * 4
-    art = FULL if size > 48 else CLOSE
-    pad = int(s * (0.03 if size > 48 else 0.0))
-    a = art.resize((s - 2 * pad, s - 2 * pad), Image.LANCZOS)
-    if size <= 32:
-        a = ImageEnhance.Contrast(ImageEnhance.Brightness(a).enhance(1.15)).enhance(1.15)
-    img = Image.new("RGB", (s, s), (0, 0, 0))
-    img.paste(a, (pad, pad))
+    art = crop(SRC, 980 if size > 48 else 560).resize((s, s), Image.LANCZOS)
+    if size <= 48:
+        art = ImageEnhance.Contrast(art).enhance(1.35)
     mask = Image.new("L", (s, s), 0)
     ImageDraw.Draw(mask).rounded_rectangle([0, 0, s - 1, s - 1], int(s * 0.22), fill=255)
-    out = img.convert("RGBA")
+    out = art.convert("RGBA")
     out.putalpha(mask)
     return out.resize((size, size), Image.LANCZOS)
 
@@ -55,16 +49,46 @@ for n in sizes:
     sheet.alpha_composite(t, (x, 5)); sheet.alpha_composite(t, (x, 275)); x += n + 10
 sheet.save(os.path.join(ROOT, "build", "logo-src", "app-icon-preview.png"))
 
-# cut-out: the shapes (gold star, purple hands) stay fully opaque so the dark hands still read on the light theme;
-# only the black background and the faint outer glow become transparent
-art = np.asarray(crop(800)).astype(np.float32)
-lum = art.max(2)
-alpha = np.clip((lum - 18) / (70 - 18), 0, 1)
-rgba = np.dstack([art, alpha * 255]).astype(np.uint8)
-cut = Image.fromarray(rgba, "RGBA")
-ys, xs = np.nonzero(alpha > 0.05)
-h = max(xs.max() - 400, 400 - xs.min(), ys.max() - 400, 400 - ys.min()) + 6
-cut = cut.crop((400 - h, 400 - h, 400 + h, 400 + h)).resize((256, 256), Image.LANCZOS)
-for d in ("ui", "shell"):
-    cut.save(os.path.join(ROOT, d, "logo-star.png"), optimize=True)
-print("ok")
+# ---------- in-app logo layers ----------
+g = np.asarray(SRC.convert("L").filter(ImageFilter.MedianFilter(5))).astype(np.float32)  # median: drop the paper grain
+# paper brightness varies (vignette): compare each pixel with the local paper level
+paper = np.asarray(Image.fromarray(g.astype(np.uint8)).filter(ImageFilter.MaxFilter(41)).filter(ImageFilter.GaussianBlur(30))).astype(np.float32)
+ink = np.clip((paper - g - 38) / 95, 0, 1)
+yy, xx = np.mgrid[: g.shape[0], : g.shape[1]]
+r = np.hypot(xx - CX, yy - CY)
+ink *= np.clip((560 - r) / 30, 0, 1)                      # nothing beyond the ray tips (paper vignette)
+# thin rays get lost at 64 px: thicken them a little, more towards the tips
+thick = np.asarray(Image.fromarray((ink * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))).astype(np.float32) / 255
+ink = np.maximum(ink, thick * np.clip((r - 200) / 200, 0, 1))
+rp = np.hypot(xx - PX, yy - PY)
+pupil_w = np.clip((PR - rp) / 4 + 0.5, 0, 1)
+body_w = np.clip((300 - r) / 60, 0, 1) * (1 - pupil_w)      # eye + star body
+rays_w = 1 - np.maximum(body_w, pupil_w)
+
+SIDE, OUTPX = 1120, 256
+
+
+def as_mask(alpha):
+    im = Image.new("RGBA", alpha.size, (255, 255, 255, 0))
+    im.putalpha(alpha)
+    return im
+
+
+def save(im, name):
+    for d in ("ui", "shell"):
+        os.makedirs(os.path.join(ROOT, d, "logo-eye"), exist_ok=True)
+        im.save(os.path.join(ROOT, d, "logo-eye", name), optimize=True)
+
+
+def L(a):
+    return Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8), "L")
+
+
+for name, a in (("full.png", ink), ("rays.png", ink * rays_w), ("body.png", ink * body_w)):
+    save(as_mask(crop(L(a), SIDE).resize((OUTPX, OUTPX), Image.LANCZOS)), name)
+# the pupil turns around its own centre: re-centre it in its own square
+pside = int(SIDE * 0.16)
+save(as_mask(crop(L(ink * pupil_w), pside, PX, PY).resize((64, 64), Image.LANCZOS)), "pupil.png")
+tile(64).save(os.path.join(ROOT, "ui", "logo-eye", "tile-64.png"))
+# pupil placement inside the logo box, as fractions (used by app.css / splash.html)
+print("ok pupil centre %.4f %.4f size %.4f" % ((PX - CX + SIDE / 2) / SIDE, (PY - CY + SIDE / 2) / SIDE, pside / SIDE))

@@ -91,7 +91,22 @@ svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:var(--s
 #app{display:grid;grid-template-columns:92px 1fr;height:100vh;min-width:1100px;min-height:700px;padding:0 10px 10px 0}
 .rail{display:flex;flex-direction:column;align-items:center;padding:10px 0 4px;gap:6px;position:relative;-webkit-app-region:drag}
 .rail>*{position:relative;-webkit-app-region:no-drag}
-.rail .logo{width:64px;height:64px;object-fit:contain;margin:0 0 10px;-webkit-app-region:drag}
+.rail .logo{width:64px;height:64px;margin:0 0 10px;-webkit-app-region:drag}
+/* VVoice logo: the ink eye-star (tools/make_app_icon.py), layered masks painted in the text colour.
+   Always moving, slowly: rays breathe outwards, echoes of the star radiate and fade, the swirl in the pupil turns. */
+.vv-logo{position:relative;display:block;color:var(--text)}
+.vv-logo>i{position:absolute;inset:0;background:currentColor;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
+.vv-logo .echo{--m:url(logo-eye/full.png);opacity:0;animation:vv-echo 6s cubic-bezier(.2,.6,.35,1) infinite}
+.vv-logo .echo.e2{animation-delay:3s}
+.vv-logo .rays{--m:url(logo-eye/rays.png);animation:vv-rays 6s ease-in-out infinite}
+.vv-logo .body{--m:url(logo-eye/body.png);animation:vv-body 6s ease-in-out infinite}
+.vv-logo .pupil{--m:url(logo-eye/pupil.png);inset:auto;left:42.01%;top:40.22%;width:15.98%;height:15.98%;animation:vv-swirl 30s linear infinite}
+@keyframes vv-echo{0%{opacity:.38;scale:.92}100%{opacity:0;scale:1.45}}
+@keyframes vv-rays{0%,100%{scale:.94;opacity:.85}50%{scale:1.06;opacity:1}}
+@keyframes vv-body{0%,100%{scale:1}50%{scale:1.03}}
+@keyframes vv-swirl{to{rotate:360deg}}
+@media (prefers-reduced-motion:reduce){.vv-logo>i{animation:none!important}.vv-logo .echo{display:none}}
+
 .rail a{width:76px;min-height:58px;border-radius:var(--rc);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;font-weight:600;line-height:1.15;text-align:center;color:var(--muted);text-decoration:none;border:1px solid transparent}
 .rail a:hover{background:var(--surface);color:var(--text)}
 .rail a{z-index:1;transition:color .3s var(--ease),background-color .2s}
@@ -302,7 +317,7 @@ code{font-family:ui-monospace,Consolas,monospace;background:var(--ink-soft);bord
 [data-theme=light] .tabs{border-radius:999px;background:rgba(0,0,0,.035);border-color:transparent}[data-theme=light] .tabs button{border-radius:999px}
 [data-theme=light] .btn.primary{background:linear-gradient(180deg,#2b2b30,#141416);border-color:transparent;box-shadow:0 0 0 1px rgba(255,255,255,.6),0 8px 22px rgba(20,20,30,.22)}
 [data-theme=light] .avatar{background:radial-gradient(circle at 35% 30%,#fff,#e4e2dc);color:var(--text);box-shadow:inset 0 0 0 1px var(--line2),0 0 12px rgba(255,255,255,.9)}
-[data-theme=light] .rail .logo{filter:drop-shadow(0 2px 6px rgba(90,60,20,.18))}
+[data-theme=light] .rail .logo{filter:drop-shadow(0 0 6px rgba(255,255,255,.9))}
 [data-theme=light] .switch input:checked{background:#1d1d20}
 
 /* ================= Fallen angel (dark): hard, inked (corners stay rounded: Quang dislikes square ones) ================= */
@@ -310,7 +325,7 @@ code{font-family:ui-monospace,Consolas,monospace;background:var(--ink-soft);bord
 [data-theme=dark] .card,[data-theme=dark] .take,[data-theme=dark] .bar-bottom,[data-theme=dark] .toolbar{box-shadow:none;border-color:var(--line2)}
 [data-theme=dark] .btn.primary{box-shadow:4px 4px 0 rgba(255,255,255,.18)}
 [data-theme=dark] .btn.primary:hover:not(:disabled){box-shadow:6px 6px 0 rgba(255,255,255,.25);transform:translate(-1px,-1px)}
-[data-theme=dark] .rail .logo{filter:drop-shadow(0 0 8px rgba(255,196,90,.22))}
+[data-theme=dark] .rail .logo{filter:drop-shadow(0 0 7px rgba(255,255,255,.28))}
 /* layout rule: theme blocks may change colour, font face, shadows, glow, but never box sizes, borders widths, padding or text metrics of controls (switching theme must not move anything) */
 
 /* ================= Motion =================
@@ -346,8 +361,8 @@ code{font-family:ui-monospace,Consolas,monospace;background:var(--ink-soft);bord
 /* logo */
 .rail .logo{transition:transform .6s var(--ease-spring),filter .6s var(--ease)}
 .rail .logo:hover{transform:scale(1.07) rotate(-3deg)}
-[data-theme=light] .rail .logo:hover{filter:drop-shadow(0 0 10px rgba(255,190,70,.55))}
-[data-theme=dark] .rail .logo:hover{filter:drop-shadow(0 0 12px rgba(255,196,90,.5)) drop-shadow(0 0 6px rgba(160,90,255,.45))}
+[data-theme=light] .rail .logo:hover{filter:drop-shadow(0 0 10px #fff) drop-shadow(0 0 3px #fff)}
+[data-theme=dark] .rail .logo:hover{filter:drop-shadow(0 0 12px rgba(255,255,255,.5))}
 /* overlays */
 .modal-bg{animation:fade .22s ease-out}
 .modal{animation:modal-in var(--dur) var(--ease-spring)}
