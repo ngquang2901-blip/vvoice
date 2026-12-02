@@ -6,9 +6,9 @@ import soundfile as sf
 
 from jobs import JobError
 
-VERSION = "0.2.10"
+VERSION = "1.0.0"
 SR = 24000
-DATA = os.environ.get("VC_DATA") or os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "VoiceCloneStudio")
+DATA = os.environ.get("VC_DATA") or os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "VVoice")
 D = {k: os.path.join(DATA, k) for k in ("voices", "takes", "transcriptions", "dub", "audiobooks", "designs", "models")}
 for d in D.values(): os.makedirs(d, exist_ok=True)
 HF_CACHE = os.path.join(D["models"], "hf")
@@ -16,7 +16,6 @@ os.environ.setdefault("HF_HUB_CACHE", HF_CACHE)
 os.environ.setdefault("TORCH_HOME", os.path.join(D["models"], "torch"))
 os.environ.setdefault("ARGOS_PACKAGES_DIR", os.path.join(D["models"], "argos"))
 os.environ.setdefault("ARGOS_DEVICE_TYPE", "cpu")
-LICENSE_FILE = os.path.join(DATA, "license.key")
 SETTINGS_FILE = os.path.join(DATA, "settings.json")
 FFMPEG = os.environ.get("VC_FFMPEG") or shutil.which("ffmpeg") or "ffmpeg"
 FFPROBE = os.environ.get("VC_FFPROBE") or shutil.which("ffprobe") or "ffprobe"
@@ -32,6 +31,103 @@ LANGS = [("vi", "Tiếng Việt", "Vietnamese"), ("en", "Tiếng Anh", "English"
          ("it", "Tiếng Ý", "Italian"), ("hi", "Tiếng Hindi", "Hindi"), ("ar", "Tiếng Ả Rập", "Arabic")]
 LANG_NAME = {c: n for c, n, _ in LANGS}
 LANG_EN = {c: e for c, _, e in LANGS}
+
+
+def _omnivoice_module(rel):
+    """Run one of omnivoice's plain-data modules (lang_map, voice_design) without importing the package:
+    `import omnivoice` pulls in torch and the model code (~10 s), and two threads importing it at once broke it."""
+    import importlib.util
+    spec = importlib.util.find_spec("omnivoice")
+    if not spec or not spec.submodule_search_locations: return {}
+    ns = {"__name__": "omnivoice_" + rel.replace("/", "_")}
+    path = os.path.join(list(spec.submodule_search_locations)[0], rel)
+    exec(compile(open(path, encoding="utf-8").read(), path, "exec"), ns)
+    return ns
+
+
+def _load_all_langs():
+    """Every language OmniVoice reads (646): code -> English name. The 15 common ones keep their Vietnamese names."""
+    try: name_to_id = _omnivoice_module("utils/lang_map.py").get("LANG_NAME_TO_ID", {})
+    except OSError: name_to_id = {}
+    out = {}
+    for name, code in sorted(name_to_id.items()):
+        out.setdefault(code, name.title())  # several names can share one code: keep the first (alphabetical)
+    for c, _, e in LANGS: out[c] = e
+    return out
+
+
+ALL_LANG_EN = _load_all_langs()  # code -> English name, all OmniVoice languages
+LANG_EN = {**ALL_LANG_EN, **LANG_EN}
+
+
+def lang_ok(code):
+    return code in ALL_LANG_EN or code in LANG_NAME
+
+
+def lang_label(code):
+    return LANG_NAME.get(code) or ALL_LANG_EN.get(code) or code
+
+
+def design_attributes():
+    """Voice-design attribute groups exactly as the installed omnivoice validates them."""
+    try: cats = _omnivoice_module("utils/voice_design.py").get("_INSTRUCT_CATEGORIES", [])
+    except OSError: cats = []
+    keys = ["gender", "age", "pitch", "style", "accent", "dialect"]
+    out = []
+    for k, c in zip(keys, cats):
+        out.append({"id": k, "items": list(c.keys()) if isinstance(c, dict) else sorted(c)})
+    return out
+
+
+# ---------- OmniVoice generation parameters ----------
+GEN_LIMITS = {  # name -> (min, max, type); defaults are omnivoice's own OmniVoiceGenerationConfig
+    "num_step": (4, 64, int), "guidance_scale": (0.0, 6.0, float), "t_shift": (0.01, 1.0, float),
+    "layer_penalty_factor": (0.0, 20.0, float), "position_temperature": (0.0, 20.0, float),
+    "class_temperature": (0.0, 2.0, float), "denoise": (0, 1, bool), "preprocess_prompt": (0, 1, bool),
+    "postprocess_output": (0, 1, bool),
+}
+
+
+def clean_params(p):
+    """User-supplied generation params -> safe dict (unknown keys dropped, numbers clamped). Also seed/normalize."""
+    out = {}
+    for k, v in (p or {}).items():
+        if v is None or v == "": continue
+        if k in GEN_LIMITS:
+            lo, hi, t = GEN_LIMITS[k]
+            if t is bool: out[k] = bool(v)
+            else:
+                try: out[k] = t(min(hi, max(lo, float(v))))
+                except (TypeError, ValueError): pass
+        elif k == "seed":
+            try: out["seed"] = int(v) & 0x7FFFFFFF
+            except (TypeError, ValueError): pass
+        elif k == "normalize_numbers": out[k] = bool(v)
+    return out
+
+
+_NUM_RE = re.compile(r"(?<![\w\[])(\d{1,3}(?:[.,]\d{3})+|\d+)(?:([.,])(\d+))?(?![\w\]])")
+_N2W_LANG = {"zh": None, "yue": None}  # num2words has no Chinese: leave digits to the model
+_POINT = {"vi": "phẩy", "fr": "virgule", "de": "Komma", "es": "coma", "it": "virgola", "pt": "vírgula", "ru": "запятая", "id": "koma"}
+
+
+def normalize_numbers(text, lang):
+    """Digits -> words with num2words in the target language (OmniVoice reads bare numbers digit by digit).
+    Bracketed tags ([laughter], [B EY1 S]) are never touched."""
+    if not lang or lang in _N2W_LANG: return text
+    try: from num2words import num2words
+    except ImportError: return text
+
+    def one(m):
+        whole, sep, frac = m.group(1), m.group(2), m.group(3)
+        n = whole.replace(",", "").replace(".", "") if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", whole) else whole
+        try:
+            words = num2words(int(n), lang=lang)
+            if frac: words += " " + _POINT.get(lang, "point") + " " + " ".join(num2words(int(d), lang=lang) for d in frac)
+            return words
+        except (NotImplementedError, OverflowError, ValueError, KeyError):
+            return m.group(0)
+    return _NUM_RE.sub(one, text)
 
 
 # ---------- small json store ----------
