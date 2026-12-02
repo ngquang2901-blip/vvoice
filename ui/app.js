@@ -293,7 +293,7 @@ const PAGES = {};
 const NAV = [['voices', 'Giọng nói', 'voices'], ['speech', 'Đọc văn bản', 'speech'], ['dub', 'Lồng tiếng', 'dub'], ['audiobook', 'Sách nói', 'book'], ['transcribe', 'Chép lời', 'mic']];
 function buildRail() {
   const r = $('#rail');
-  r.append(h('div', { class: 'logo', 'aria-hidden': 'true' }, icon('wave', 20)));
+  r.append(h('img', { class: 'logo', src: 'logo.png', alt: 'VVoice', title: 'VVoice' }));
   for (const [k, label, ic] of NAV) r.append(h('a', { href: '#/' + k, 'data-k': k }, icon(ic, 22), h('span', null, label)));
   r.append(h('div', { class: 'sp' }), h('div', { id: 'dot', class: 'dot', role: 'img', 'aria-label': 'Trạng thái engine' }),
     h('a', { href: '#/settings', 'data-k': 'settings' }, icon('gear', 22), h('span', null, 'Cài đặt')));
