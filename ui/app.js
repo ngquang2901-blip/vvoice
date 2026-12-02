@@ -368,7 +368,7 @@ const PAGES = {};
 const NAV = [['voices', 'Giọng nói', 'voices'], ['speech', 'Đọc văn bản', 'speech'], ['dub', 'Lồng tiếng', 'dub'], ['audiobook', 'Sách nói', 'book'], ['transcribe', 'Chép lời', 'mic']];
 function buildRail() {
   const r = $('#rail');
-  r.append(h('div', { class: 'logo vv-logo', role: 'img', 'aria-label': 'VVoice', title: 'VVoice' }, ...['echo', 'echo e2', 'rays', 'body', 'pupil'].map(c => h('i', { class: c }))));
+  r.append(h('div', { class: 'logo vv-logo', role: 'img', 'aria-label': 'VVoice', title: 'VVoice' }, ...['rays', 'body', 'pupil'].map(c => h('i', { class: c }))));
   for (const [k, label, ic] of NAV) r.append(h('a', { href: '#/' + k, 'data-k': k }, icon(ic, 22), h('span', null, label)));
   r.append(h('div', { class: 'sp' }), h('div', { id: 'dot', class: 'dot', role: 'img', 'aria-label': 'Trạng thái engine' }),
     h('a', { href: '#/settings', 'data-k': 'settings' }, icon('gear', 22), h('span', null, 'Cài đặt')));

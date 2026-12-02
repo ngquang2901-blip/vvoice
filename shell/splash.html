@@ -19,21 +19,21 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;background:ur
 .brand{position:absolute;top:16px;left:20px;display:flex;align-items:center;gap:10px;font:400 24px/1 Anton,Impact,sans-serif;letter-spacing:.03em;text-transform:uppercase;z-index:1}
 .logo{width:38px;height:38px}
 /* VVoice logo: the ink eye-star (tools/make_app_icon.py), layered masks painted in the text colour.
-   Always moving, slowly: rays breathe outwards, echoes of the star radiate and fade, the swirl in the pupil turns. */
+   Always moving: the rays stretch out and draw back, crisp rings radiate from the eye, the swirl in the pupil turns. */
 .vv-logo{position:relative;display:block;color:currentColor}
 /* splash is a file:// page where CSS masks are blocked (CORS), so the white layers are <img>s, inked black in the light theme */
 .vv-logo>img{position:absolute;inset:0;width:100%;height:100%}
 :root:not([data-theme=dark]) .vv-logo>img{filter:brightness(0) opacity(.9)}
-.vv-logo .echo{opacity:0;animation:vv-echo 6s cubic-bezier(.2,.6,.35,1) infinite}
-.vv-logo .echo.e2{animation-delay:3s}
-.vv-logo .rays{animation:vv-rays 6s ease-in-out infinite}
-.vv-logo .body{animation:vv-body 6s ease-in-out infinite}
-.vv-logo .pupil{inset:auto;left:42.01%;top:40.22%;width:15.98%;height:15.98%;animation:vv-swirl 30s linear infinite}
-@keyframes vv-echo{0%{opacity:.38;scale:.92}100%{opacity:0;scale:1.45}}
-@keyframes vv-rays{0%,100%{scale:.94;opacity:.85}50%{scale:1.06;opacity:1}}
-@keyframes vv-body{0%,100%{scale:1}50%{scale:1.03}}
+.vv-logo::before,.vv-logo::after{content:"";position:absolute;inset:28%;border:1.5px solid currentColor;border-radius:50%;opacity:0;pointer-events:none;animation:vv-ring 3.2s cubic-bezier(.15,.6,.35,1) infinite}
+.vv-logo::after{animation-delay:1.6s}
+.vv-logo .rays{animation:vv-rays 3.2s ease-in-out infinite}
+.vv-logo .body{animation:vv-body 3.2s ease-in-out infinite}
+.vv-logo .pupil{inset:auto;left:38.46%;top:35.9%;width:23.08%;height:23.08%;animation:vv-swirl 12s linear infinite}
+@keyframes vv-ring{0%{opacity:0;scale:.45}20%{opacity:.85}100%{opacity:0;scale:1.6}}
+@keyframes vv-rays{0%,100%{scale:.84;opacity:.8}50%{scale:1.04;opacity:1}}
+@keyframes vv-body{0%,100%{scale:.97}50%{scale:1.03}}
 @keyframes vv-swirl{to{rotate:360deg}}
-@media (prefers-reduced-motion:reduce){.vv-logo>img{animation:none!important}.vv-logo .echo{display:none}}
+@media (prefers-reduced-motion:reduce){.vv-logo>img{animation:none!important}.vv-logo::before,.vv-logo::after{display:none}}
 
 .star{position:absolute;right:58px;top:96px;width:64px;height:64px;background:var(--ink);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C12.9 8.2 15.8 11.1 24 12C15.8 12.9 12.9 15.8 12 24C11.1 15.8 8.2 12.9 0 12C8.2 11.1 11.1 8.2 12 0Z'/%3E%3C/svg%3E") center/contain no-repeat;opacity:.9}
 .star.s{right:132px;top:70px;width:22px;height:22px;opacity:.6}
@@ -65,7 +65,7 @@ button.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)
 .star{animation:twinkle 3s ease-in-out infinite}.star.s{animation-delay:1.2s}
 @media (prefers-reduced-motion:reduce){.spin,.star,.wrap>*{animation:none!important}}
 </style></head>
-<body><div class="brand"><div class="logo vv-logo" aria-hidden="true"><img class="echo" src="logo-eye/full.png" alt=""><img class="echo e2" src="logo-eye/full.png" alt=""><img class="rays" src="logo-eye/rays.png" alt=""><img class="body" src="logo-eye/body.png" alt=""><img class="pupil" src="logo-eye/pupil.png" alt=""></div>VVoice</div>
+<body><div class="brand"><div class="logo vv-logo" aria-hidden="true"><img class="rays" src="logo-eye/rays.png" alt=""><img class="body" src="logo-eye/body.png" alt=""><img class="pupil" src="logo-eye/pupil.png" alt=""></div>VVoice</div>
 <button class="close" title="Thoát" onclick="shell.quit()">✕</button>
 <div class="star" aria-hidden="true"></div><div class="star s" aria-hidden="true"></div>
 <div class="wrap" id="w">

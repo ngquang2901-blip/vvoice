@@ -56,16 +56,17 @@ paper = np.asarray(Image.fromarray(g.astype(np.uint8)).filter(ImageFilter.MaxFil
 ink = np.clip((paper - g - 38) / 95, 0, 1)
 yy, xx = np.mgrid[: g.shape[0], : g.shape[1]]
 r = np.hypot(xx - CX, yy - CY)
-ink *= np.clip((560 - r) / 30, 0, 1)                      # nothing beyond the ray tips (paper vignette)
+SIDE, OUTPX = 780, 256   # tight crop: the eye + star body fill the logo; rays taper off before the edge
+ink *= np.clip((SIDE / 2 - 8 - r) / 90, 0, 1)
 # thin rays get lost at 64 px: thicken them a little, more towards the tips
-thick = np.asarray(Image.fromarray((ink * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))).astype(np.float32) / 255
-ink = np.maximum(ink, thick * np.clip((r - 200) / 200, 0, 1))
+thick = np.asarray(Image.fromarray((ink * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(9))).astype(np.float32) / 255
+ink = np.maximum(ink, thick * np.clip((r - 160) / 120, 0, 1))
+ink = ink ** 0.55          # grey strokes -> solid ink, so the shape reads at 72 px
 rp = np.hypot(xx - PX, yy - PY)
 pupil_w = np.clip((PR - rp) / 4 + 0.5, 0, 1)
 body_w = np.clip((300 - r) / 60, 0, 1) * (1 - pupil_w)      # eye + star body
 rays_w = 1 - np.maximum(body_w, pupil_w)
 
-SIDE, OUTPX = 1120, 256
 
 
 def as_mask(alpha):
@@ -87,8 +88,8 @@ def L(a):
 for name, a in (("full.png", ink), ("rays.png", ink * rays_w), ("body.png", ink * body_w)):
     save(as_mask(crop(L(a), SIDE).resize((OUTPX, OUTPX), Image.LANCZOS)), name)
 # the pupil turns around its own centre: re-centre it in its own square
-pside = int(SIDE * 0.16)
+pside = 180
 save(as_mask(crop(L(ink * pupil_w), pside, PX, PY).resize((64, 64), Image.LANCZOS)), "pupil.png")
 tile(64).save(os.path.join(ROOT, "ui", "logo-eye", "tile-64.png"))
 # pupil placement inside the logo box, as fractions (used by app.css / splash.html)
-print("ok pupil centre %.4f %.4f size %.4f" % ((PX - CX + SIDE / 2) / SIDE, (PY - CY + SIDE / 2) / SIDE, pside / SIDE))
+print("ok pupil left %.2f%% top %.2f%% size %.2f%%" % (100 * (PX - CX + SIDE / 2 - pside / 2) / SIDE, 100 * (PY - CY + SIDE / 2 - pside / 2) / SIDE, 100 * pside / SIDE))

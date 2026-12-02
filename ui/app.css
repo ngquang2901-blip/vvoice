@@ -91,21 +91,21 @@ svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:var(--s
 #app{display:grid;grid-template-columns:92px 1fr;height:100vh;min-width:1100px;min-height:700px;padding:0 10px 10px 0}
 .rail{display:flex;flex-direction:column;align-items:center;padding:10px 0 4px;gap:6px;position:relative;-webkit-app-region:drag}
 .rail>*{position:relative;-webkit-app-region:no-drag}
-.rail .logo{width:64px;height:64px;margin:0 0 10px;-webkit-app-region:drag}
+.rail .logo{width:72px;height:72px;margin:-2px 0 6px;-webkit-app-region:drag}
 /* VVoice logo: the ink eye-star (tools/make_app_icon.py), layered masks painted in the text colour.
-   Always moving, slowly: rays breathe outwards, echoes of the star radiate and fade, the swirl in the pupil turns. */
+   Always moving: the rays stretch out and draw back, crisp rings radiate from the eye, the swirl in the pupil turns. */
 .vv-logo{position:relative;display:block;color:var(--text)}
 .vv-logo>i{position:absolute;inset:0;background:currentColor;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
-.vv-logo .echo{--m:url(logo-eye/full.png);opacity:0;animation:vv-echo 6s cubic-bezier(.2,.6,.35,1) infinite}
-.vv-logo .echo.e2{animation-delay:3s}
-.vv-logo .rays{--m:url(logo-eye/rays.png);animation:vv-rays 6s ease-in-out infinite}
-.vv-logo .body{--m:url(logo-eye/body.png);animation:vv-body 6s ease-in-out infinite}
-.vv-logo .pupil{--m:url(logo-eye/pupil.png);inset:auto;left:42.01%;top:40.22%;width:15.98%;height:15.98%;animation:vv-swirl 30s linear infinite}
-@keyframes vv-echo{0%{opacity:.38;scale:.92}100%{opacity:0;scale:1.45}}
-@keyframes vv-rays{0%,100%{scale:.94;opacity:.85}50%{scale:1.06;opacity:1}}
-@keyframes vv-body{0%,100%{scale:1}50%{scale:1.03}}
+.vv-logo::before,.vv-logo::after{content:"";position:absolute;inset:28%;border:1.5px solid currentColor;border-radius:50%;opacity:0;pointer-events:none;animation:vv-ring 3.2s cubic-bezier(.15,.6,.35,1) infinite}
+.vv-logo::after{animation-delay:1.6s}
+.vv-logo .rays{--m:url(logo-eye/rays.png);animation:vv-rays 3.2s ease-in-out infinite}
+.vv-logo .body{--m:url(logo-eye/body.png);animation:vv-body 3.2s ease-in-out infinite}
+.vv-logo .pupil{--m:url(logo-eye/pupil.png);inset:auto;left:38.46%;top:35.9%;width:23.08%;height:23.08%;animation:vv-swirl 12s linear infinite}
+@keyframes vv-ring{0%{opacity:0;scale:.45}20%{opacity:.85}100%{opacity:0;scale:1.6}}
+@keyframes vv-rays{0%,100%{scale:.84;opacity:.8}50%{scale:1.04;opacity:1}}
+@keyframes vv-body{0%,100%{scale:.97}50%{scale:1.03}}
 @keyframes vv-swirl{to{rotate:360deg}}
-@media (prefers-reduced-motion:reduce){.vv-logo>i{animation:none!important}.vv-logo .echo{display:none}}
+@media (prefers-reduced-motion:reduce){.vv-logo>i{animation:none!important}.vv-logo::before,.vv-logo::after{display:none}}
 
 .rail a{width:76px;min-height:58px;border-radius:var(--rc);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;font-weight:600;line-height:1.15;text-align:center;color:var(--muted);text-decoration:none;border:1px solid transparent}
 .rail a:hover{background:var(--surface);color:var(--text)}
