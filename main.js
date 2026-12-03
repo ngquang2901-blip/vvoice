@@ -104,7 +104,7 @@ async function startEngine(python) {
   out.write(`\n=== ${new Date().toISOString()} port ${port}\n`);
   engine = spawn(python, ["-m", "uvicorn", "server:app", "--app-dir", path.join(ROOT, "engine"), "--host", "127.0.0.1", "--port", String(port)], {
     windowsHide: true,
-    env: { ...process.env, VC_DATA: DATA, VC_PARENT_PID: String(process.pid), VC_FFMPEG: exe("ffmpeg"), VC_FFPROBE: exe("ffprobe"), PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" },
+    env: { ...process.env, VC_DATA: DATA, VC_PARENT_PID: String(process.pid), VC_FFMPEG: exe("ffmpeg"), PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" },
   });
   engine.stdout.pipe(out); engine.stderr.pipe(out);
   const died = new Promise((_, reject) => engine.once("exit", (code) => reject(new Error(`Engine dừng (mã ${code}). Xem log: ${path.join(LOGS, "engine.log")}`))));

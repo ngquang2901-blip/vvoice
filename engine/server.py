@@ -1,7 +1,7 @@
 """VVoice engine (HTTP API) — personal, non-commercial OmniVoice studio. Contract: ../docs/API.md
 
 Run: python -m uvicorn server:app --app-dir engine --host 127.0.0.1 --port 3920
-Env: VC_DATA (data dir), VC_PORT, VC_PARENT_PID (exit when the desktop shell dies), VC_FFMPEG/VC_FFPROBE.
+Env: VC_DATA (data dir), VC_PORT, VC_PARENT_PID (exit when the desktop shell dies), VC_FFMPEG.
 """
 import json, os, random, re, shutil, sqlite3, tempfile, threading, time, uuid, zipfile
 
@@ -72,7 +72,7 @@ def health():
 @app.get("/settings")
 def get_settings():
     s = core.settings(); llm = core.llm_config()
-    return {**{k: s[k] for k in ("device", "quality", "asr_model")}, "data_dir": core.DATA,
+    return {**{k: s[k] for k in ("device", "quality", "asr_model", "idle_unload_min")}, "data_dir": core.DATA,
             "llm": {"base_url": llm["base_url"], "model": llm["model"], "has_key": bool(llm["api_key"])}}
 
 
@@ -93,6 +93,7 @@ def patch_settings(body: dict = Body(...)):
     if body.get("device") in ("auto", "cuda", "cpu"): s["device"] = body["device"]
     if body.get("quality") in core.QUALITY_STEPS: s["quality"] = body["quality"]
     if body.get("asr_model") in ("large-v3", "small"): s["asr_model"] = body["asr_model"]
+    if str(body.get("idle_unload_min")) in ("0", "5", "10", "30"): s["idle_unload_min"] = int(body["idle_unload_min"])
     if isinstance(body.get("llm"), dict):
         for k in ("base_url", "model", "api_key"):
             if isinstance(body["llm"].get(k), str): s["llm"][k] = body["llm"][k].strip()
@@ -873,3 +874,4 @@ if os.environ.get("VC_PARENT_PID", "").isdigit() and os.name == "nt":
 
 if os.environ.get("VC_WARMUP", "1") == "1":
     core.warm_up()
+    core.idle_watch()

@@ -6,7 +6,7 @@ import soundfile as sf
 
 from jobs import JobError
 
-VERSION = "1.3.17"
+VERSION = "1.3.18"
 SR = 24000
 DATA = os.environ.get("VC_DATA") or os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "VVoice")
 D = {k: os.path.join(DATA, k) for k in ("voices", "takes", "transcriptions", "dub", "audiobooks", "designs", "models", "batches")}
@@ -18,10 +18,19 @@ os.environ.setdefault("ARGOS_PACKAGES_DIR", os.path.join(D["models"], "argos"))
 os.environ.setdefault("ARGOS_DEVICE_TYPE", "cpu")
 SETTINGS_FILE = os.path.join(DATA, "settings.json")
 FFMPEG = os.environ.get("VC_FFMPEG") or shutil.which("ffmpeg") or "ffmpeg"
-FFPROBE = os.environ.get("VC_FFPROBE") or shutil.which("ffprobe") or "ffprobe"
-gpu = threading.RLock()  # every model call; jobs already run on one lane, this also covers the sync /speech route
+class _GpuLock:
+    """Re-entrant lock around every model call (jobs already run on one lane; this also covers the sync /speech route).
+    Remembers when the GPU was last used, so idle models can be released (see idle_watch)."""
+    def __init__(self): self._l = threading.RLock(); self.last = time.time()
+    def acquire(self, blocking=True, timeout=-1): return self._l.acquire(blocking, timeout)
+    def release(self): self.last = time.time(); self._l.release()
+    def __enter__(self): self._l.acquire(); return self
+    def __exit__(self, *exc): self.release()
 
-DEFAULTS = {"device": "auto", "quality": "balanced", "asr_model": "large-v3", "llm": {"base_url": "", "model": "", "api_key": ""}}
+
+gpu = _GpuLock()
+
+DEFAULTS = {"device": "auto", "quality": "balanced", "asr_model": "large-v3", "idle_unload_min": 10, "llm": {"base_url": "", "model": "", "api_key": ""}}
 QUALITY_STEPS = {"fast": 16, "balanced": 32, "quality": 48}
 
 LANGS = [("vi", "Tiếng Việt", "Vietnamese"), ("en", "Tiếng Anh", "English"), ("ja", "Tiếng Nhật", "Japanese"),
@@ -160,13 +169,15 @@ def ffmpeg(*args):
 
 
 def probe(path):
-    r = subprocess.run([FFPROBE, "-v", "error", "-show_entries", "format=duration:stream=codec_type", "-of", "json", path],
-                       capture_output=True, text=True)
-    try: info = json.loads(r.stdout)
-    except json.JSONDecodeError: raise JobError("bad_media", "Không đọc được file âm thanh/video này")
-    kinds = {s.get("codec_type") for s in info.get("streams", [])}
-    if "audio" not in kinds: raise JobError("no_audio", "File không có tiếng")
-    return {"duration": float(info.get("format", {}).get("duration") or 0), "has_video": "video" in kinds}
+    """Duration + stream kinds from `ffmpeg -i` (no ffprobe: the app ships one 129 MB ffmpeg instead of two)."""
+    r = subprocess.run([FFMPEG, "-hide_banner", "-i", path], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    err = r.stderr
+    kinds = set(re.findall(r"Stream #\d+:\d+.*?: (Audio|Video):", err))
+    if not kinds and "Input #0" not in err: raise JobError("bad_media", "Không đọc được file âm thanh/video này")
+    if "Audio" not in kinds: raise JobError("no_audio", "File không có tiếng")
+    m = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", err)
+    dur = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) if m else 0.0
+    return {"duration": dur, "has_video": "Video" in kinds}
 
 
 def load_mono(path, sr=SR, start=None, dur=None):
@@ -346,6 +357,24 @@ def unload():
         if torch.cuda.is_available(): torch.cuda.empty_cache()
 
 
+def idle_watch():
+    """Release the models after `idle_unload_min` minutes without GPU work (setting; 0 = keep them loaded).
+    Frees ~2 GB of VRAM and ~1 GB of RAM while the app sits open; the next request reloads them (~20 s)."""
+    def run():
+        while True:
+            time.sleep(30)
+            try:
+                mins = int(settings().get("idle_unload_min") or 0)
+                if mins <= 0 or (_tts is None and _asr is None and _sep is None): continue
+                if time.time() - gpu.last < mins * 60 or not gpu.acquire(blocking=False): continue
+                try: unload()
+                finally: gpu.release()
+                print(f"idle {mins} min: models released", flush=True)
+            except Exception as e:
+                print("idle-watch:", e, flush=True)
+    threading.Thread(target=run, daemon=True, name="idle-watch").start()
+
+
 def loaded():
     return {"tts_loaded": _tts is not None, "asr_loaded": _asr is not None}
 
@@ -494,8 +523,13 @@ def transcribe(path, language=None):
     with gpu:
         # batched decoding of VAD chunks: 2 min of speech 70.5 s -> 5.7 s on an RTX 3060, same text (99.5 %).
         # GPU shared with browsers/games can run out: free the TTS model, smaller batches, then the CPU.
-        make_room(ASR_NEED_MB if _asr is None else 700, keep="asr")
-        for bs in (8, 4, 2, 1, "cpu"):
+        need = ASR_NEED_MB if _asr is None else 700
+        make_room(need, keep="asr")
+        # A game/editor holding the VRAM does not raise OOM on Windows: allocations spill into shared RAM and a 9 s clip
+        # crawls for minutes. Not enough free VRAM even after dropping the TTS model -> go straight to the CPU (~45 s).
+        tight = device() == "cuda" and free_mb() < need
+        if tight: print(f"asr: only {free_mb()} MB VRAM free (need {need}), using the CPU", flush=True)
+        for bs in (("cpu",) if tight else (8, 4, 2, 1, "cpu")):
             try:
                 if bs == "cpu":
                     from faster_whisper import WhisperModel

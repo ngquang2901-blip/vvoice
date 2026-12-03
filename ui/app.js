@@ -887,7 +887,10 @@ PAGES.settings = {
         if (llm.has_key) fetchModels().catch(() => {});
       }
       if (sec === 'omni') col.append(h('p', { class: 'page-s', style: 'margin-top:0' }, 'Chỉnh cách OmniVoice đọc. Áp dụng cho mọi trang: Đọc văn bản, Thiết kế giọng, Lồng tiếng, Sách nói. Không chắc thì cứ để mặc định.'), h('div', { class: 'card' }, paramsPanel()));
-      if (sec === 'storage') col.append(h('div', { class: 'card' }, h('div', { class: 'lbl' }, 'Thư mục dữ liệu'), h('p', { style: 'word-break:break-all;margin:4px 0 12px' }, st.data_dir || ''),
+      if (sec === 'storage') col.append(h('div', { class: 'card' },
+        field('Tự giải phóng GPU khi không dùng', sel([['5', 'Sau 5 phút'], ['10', 'Sau 10 phút'], ['30', 'Sau 30 phút'], ['0', 'Không, luôn giữ sẵn']], String(st.idle_unload_min ?? 10), v => patch({ idle_unload_min: +v }), 'Tự giải phóng GPU')),
+        h('p', { class: 'muted small', style: 'margin:-4px 0 14px' }, 'Model giọng nói chiếm khoảng 2 GB bộ nhớ GPU và 1 GB RAM. Giải phóng khi không dùng giúp máy nhẹ hơn (chơi game, dựng video…); lần đọc tiếp theo chờ thêm khoảng 20 giây để tải lại.'),
+        h('div', { class: 'lbl' }, 'Thư mục dữ liệu'), h('p', { style: 'word-break:break-all;margin:4px 0 12px' }, st.data_dir || ''),
         h('div', { class: 'row wrap' }, window.vc && window.vc.showItemInFolder ? btn('Mở thư mục', { icon: 'folder', onclick: () => window.vc.showItemInFolder(st.data_dir) }) : null, btn('Giải phóng bộ nhớ GPU', { onclick: e => busy(e.currentTarget, async () => { await api('/model/unload', { method: 'POST' }); toast('Đã giải phóng model khỏi GPU', 'ok'); }) }))));
       if (sec === 'update') col.append(updateCard());
     }
