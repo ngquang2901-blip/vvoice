@@ -184,18 +184,26 @@ const newer = (a, b) => { // 1.2.10 > 1.2.9; 1.3.0 > 1.3.0-test.1
   for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
   return false;
 };
-let ghTokenCache = null;
+let ghTokenCache = null, ghTokenTried = false;
 function ghToken() {
-  if (ghTokenCache) return ghTokenCache;
+  // Only needed while the repo is private: this machine's GitHub login from Git Credential Manager.
+  // Never interactive (GCM_INTERACTIVE=never): on a machine without that login it must not pop up a GitHub sign-in window.
+  if (ghTokenCache || ghTokenTried) return ghTokenCache;
+  ghTokenTried = true;
   const r = spawnSync("git", ["-c", "credential.helper=", "-c", "credential.helper=manager", "credential", "fill"],
-    { input: "protocol=https\nhost=github.com\n\n", encoding: "utf8", windowsHide: true, timeout: 120000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
+    { input: "protocol=https\nhost=github.com\n\n", encoding: "utf8", windowsHide: true, timeout: 15000,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" } });
   const m = /^password=(.+)$/m.exec(r.stdout || "");
-  if (r.error || !m) throw new Error("Chưa đăng nhập GitHub trên máy này (Git Credential Manager), nên không đọc được bản cập nhật của repo riêng tư.");
-  return (ghTokenCache = m[1].trim());
+  if (!r.error && m) ghTokenCache = m[1].trim();
+  return ghTokenCache;
 }
 async function gh(url, opts = {}) {
-  const r = await fetch(url, { ...opts, headers: { Authorization: `Bearer ${ghToken()}`, "X-GitHub-Api-Version": "2022-11-28", ...(opts.headers || {}) } });
-  if (r.status === 401) ghTokenCache = null;
+  const headers = { "X-GitHub-Api-Version": "2022-11-28", ...(opts.headers || {}) };
+  let r = await fetch(url, { ...opts, headers }); // public repo: works without any login
+  if ([401, 403, 404].includes(r.status)) {        // private repo (or rate limit): try this machine's login, silently
+    const token = ghToken();
+    if (token) r = await fetch(url, { ...opts, headers: { ...headers, Authorization: "Bearer " + token } });
+  }
   return r;
 }
 async function latestRelease() {
