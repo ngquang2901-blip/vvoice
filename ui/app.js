@@ -954,6 +954,9 @@ $('#themeBtn').addEventListener('click', e => setTheme(document.documentElement.
 applyTheme();
 $('#retry').addEventListener('click', () => refreshHealth().then(route));
 window.addEventListener('hashchange', route);
+// rest the always-on decorations (logo, theme button) while another window has the focus
+window.addEventListener('blur', () => document.documentElement.classList.add('away'));
+window.addEventListener('focus', () => document.documentElement.classList.remove('away'));
 refreshHealth().then(() => api('/settings').then(s => { S.settings = s; }).catch(() => {})).finally(route);
 setTimeout(checkUpdateQuietly, 5000);
 setInterval(refreshHealth, 15000);
