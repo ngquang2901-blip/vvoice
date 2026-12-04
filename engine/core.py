@@ -6,7 +6,7 @@ import soundfile as sf
 
 from jobs import JobError
 
-VERSION = "1.3.20"
+VERSION = "1.3.21"
 SR = 24000
 DATA = os.environ.get("VC_DATA") or os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "VVoice")
 D = {k: os.path.join(DATA, k) for k in ("voices", "takes", "transcriptions", "dub", "audiobooks", "designs", "models", "batches")}
@@ -164,13 +164,13 @@ def save_settings(s):
 
 # ---------- ffmpeg ----------
 def ffmpeg(*args):
-    r = subprocess.run([FFMPEG, "-y", "-v", "error", *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    r = subprocess.run([FFMPEG, "-y", "-v", "error", *args], capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
     if r.returncode: raise JobError("ffmpeg", "FFmpeg lỗi: " + r.stderr.strip()[-400:])
 
 
 def probe(path):
     """Duration + stream kinds from `ffmpeg -i` (no ffprobe: the app ships one 129 MB ffmpeg instead of two)."""
-    r = subprocess.run([FFMPEG, "-hide_banner", "-i", path], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    r = subprocess.run([FFMPEG, "-hide_banner", "-i", path], capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
     err = r.stderr
     kinds = set(re.findall(r"Stream #\d+:\d+.*?: (Audio|Video):", err))
     if not kinds and "Input #0" not in err: raise JobError("bad_media", "Không đọc được file âm thanh/video này")
@@ -317,6 +317,26 @@ def asr_model():
 def free_mb():
     import torch
     return torch.cuda.mem_get_info()[0] >> 20 if torch.cuda.is_available() else 1 << 20
+
+
+def gpu_busy(samples=5):
+    """Peak GPU utilisation in % over ~1 s (nvidia-smi), None when unknown; call it while we are not using the GPU ourselves.
+    A game on the card (TFT measured 64-100 %) leaves Whisper's CTranslate2 kernels hanging in encode() for 10+ minutes
+    (py-spy: WhisperModel.encode <- detect_language), while the CPU does a 10 s clip in ~45 s. Utilisation swings between
+    game phases, hence the peak of several samples."""
+    peak = None
+    for i in range(samples):
+        try:
+            r = subprocess.run(["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"], capture_output=True, text=True,
+                               timeout=3, stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            v = int(r.stdout.split()[0]) if r.returncode == 0 and r.stdout.strip() else None
+        except (OSError, ValueError, IndexError, subprocess.TimeoutExpired):
+            v = None
+        if v is None: return peak
+        peak = max(peak or 0, v)
+        if peak >= 40: break
+        if i < samples - 1: time.sleep(0.2)
+    return peak
 
 
 def make_room(need_mb, keep):
@@ -527,8 +547,9 @@ def transcribe(path, language=None):
         make_room(need, keep="asr")
         # A game/editor holding the VRAM does not raise OOM on Windows: allocations spill into shared RAM and a 9 s clip
         # crawls for minutes. Not enough free VRAM even after dropping the TTS model -> go straight to the CPU (~45 s).
-        tight = device() == "cuda" and free_mb() < need
-        if tight: print(f"asr: only {free_mb()} MB VRAM free (need {need}), using the CPU", flush=True)
+        busy = gpu_busy() if device() == "cuda" else None
+        tight = device() == "cuda" and (free_mb() < need or (busy is not None and busy >= 40))
+        if tight: print(f"asr: GPU busy ({busy} %) or only {free_mb()} MB VRAM free (need {need}), using the CPU", flush=True)
         for bs in (("cpu",) if tight else (8, 4, 2, 1, "cpu")):
             try:
                 if bs == "cpu":

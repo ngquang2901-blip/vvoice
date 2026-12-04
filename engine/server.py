@@ -3,7 +3,7 @@
 Run: python -m uvicorn server:app --app-dir engine --host 127.0.0.1 --port 3920
 Env: VC_DATA (data dir), VC_PORT, VC_PARENT_PID (exit when the desktop shell dies), VC_FFMPEG.
 """
-import json, os, random, re, shutil, sqlite3, tempfile, threading, time, uuid, zipfile
+import json, os, random, re, shutil, sqlite3, sys, tempfile, threading, time, uuid, zipfile
 
 import numpy as np
 import soundfile as sf
@@ -857,6 +857,30 @@ if os.path.isdir(UI):
         # Without this Chromium heuristically caches the UI and keeps the old app.js after an app update.
         if request.url.path.startswith("/ui"): r.headers["Cache-Control"] = "no-cache"
         return r
+
+
+# ---------- MCP (let an AI assistant drive the app) ----------
+def mcp_setup():
+    """Copy the shipped MCP server to a stable place in the data dir (the install dir can move; updates refresh it)."""
+    src = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "mcp", "vvoice_mcp.py")
+    dst = os.path.join(core.DATA, "mcp", "vvoice_mcp.py")
+    try:
+        if os.path.isfile(src):
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            if not os.path.isfile(dst) or open(src, "rb").read() != open(dst, "rb").read(): shutil.copyfile(src, dst)
+    except OSError as e: print("mcp setup:", e, flush=True)
+    return dst
+
+
+@app.get("/mcp")
+def mcp_info():
+    script = mcp_setup(); py = sys.executable  # the engine's own runtime python: stdlib is all the MCP server needs
+    cfg = {"command": py, "args": [script]}
+    return {"ready": os.path.isfile(script), "command": py, "script": script, "config": {"mcpServers": {"vvoice": cfg}},
+            "claude_code": f'claude mcp add vvoice -s user -- "{py}" "{script}"'}
+
+
+mcp_setup()
 
 
 # ---------- exit with the desktop shell ----------

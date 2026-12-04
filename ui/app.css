@@ -333,6 +333,9 @@ table.seg textarea{min-height:44px;padding:6px 8px;font-size:13px}
 .pfoot{padding-top:12px}
 .vol{height:4px}
 code{font-family:ui-monospace,Consolas,monospace;background:var(--ink-soft);border-radius:6px;padding:1px 6px}
+.mcp-block{margin-top:14px}
+.mcp-code{margin:0;font:12px/1.5 ui-monospace,Consolas,monospace;background:var(--field);border:1px solid var(--line);border-radius:var(--r2);padding:10px 12px;white-space:pre-wrap;word-break:break-all;user-select:text}
+.mcp-tools{margin:6px 0 12px;padding-left:18px;line-height:1.8}
 
 /* ---------- overlays ---------- */
 .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);backdrop-filter:blur(5px);display:grid;place-items:center;z-index:50}

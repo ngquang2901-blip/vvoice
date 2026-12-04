@@ -36,3 +36,6 @@ Font đóng gói trong app: Plus Jakarta Sans và Cormorant Garamond (SIL OFL 1.
 
 ## Giao diện
 Hai phong cách: Sáng = Angel (ngà sáng, tia sáng từ trên, viên bo tròn, tiêu đề Cormorant nghiêng, mục chọn sáng như hào quang); Tối = Fallen angel (nền đen hạt in, bo tròn, khối đảo màu, tiêu đề Anton in hoa). Logo: con mắt gai (build/logo-src/eye-original.png, tạo lại bằng tools/make_logo.py). Đổi giao diện bằng nút mặt trời/mặt trăng trên thanh tiêu đề hoặc Cài đặt → Chung (Sáng / Tối / Theo Windows). Thanh tiêu đề Windows được thay bằng thanh trên cùng của app, cùng màu theo giao diện.
+
+## Điều khiển bằng AI (MCP)
+`mcp/vvoice_mcp.py` là máy chủ MCP (stdio, chỉ dùng thư viện chuẩn Python) để trợ lý AI (Claude Desktop, Claude Code, Cursor, Hermes…) dùng VVoice thay người: đọc văn bản, đọc từng dòng, thiết kế/nhân bản giọng, chép lời, lồng tiếng, sách nói, xem lịch sử, đổi cài đặt. Engine tự chép file này vào `%APPDATA%\VVoice\mcp\` khi chạy; cấu hình để dán vào app AI nằm ở Cài đặt → Điều khiển bằng AI (hoặc `GET /mcp`). App chưa mở thì MCP tự mở. File kết quả lưu ở `Documents\VVoice` (đổi bằng `VVOICE_OUT`).

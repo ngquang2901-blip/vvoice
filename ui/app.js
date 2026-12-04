@@ -830,7 +830,7 @@ PAGES.transcribe = {
 };
 
 /* ================= Cài đặt ================= */
-const SECS = [['general', 'Chung'], ['update', 'Cập nhật'], ['omni', 'Cách đọc (OmniVoice)'], ['models', 'Model'], ['ai', 'Dịch bằng AI'], ['storage', 'Bộ nhớ']];
+const SECS = [['general', 'Chung'], ['update', 'Cập nhật'], ['omni', 'Cách đọc (OmniVoice)'], ['models', 'Model'], ['ai', 'Dịch bằng AI'], ['mcp', 'Điều khiển bằng AI'], ['storage', 'Bộ nhớ']];
 PAGES.settings = {
   title: 'Cài đặt',
   mount(panel, main) {
@@ -893,6 +893,7 @@ PAGES.settings = {
         h('div', { class: 'lbl' }, 'Thư mục dữ liệu'), h('p', { style: 'word-break:break-all;margin:4px 0 12px' }, st.data_dir || ''),
         h('div', { class: 'row wrap' }, window.vc && window.vc.showItemInFolder ? btn('Mở thư mục', { icon: 'folder', onclick: () => window.vc.showItemInFolder(st.data_dir) }) : null, btn('Giải phóng bộ nhớ GPU', { onclick: e => busy(e.currentTarget, async () => { await api('/model/unload', { method: 'POST' }); toast('Đã giải phóng model khỏi GPU', 'ok'); }) }))));
       if (sec === 'update') col.append(updateCard());
+      if (sec === 'mcp') col.append(await mcpCard());
     }
     async function modelsSection() {
       let m; try { m = await api('/models'); } catch (e) { toast(e.message, 'err'); return; }
@@ -946,6 +947,26 @@ function updateCard() {
 async function checkUpdateQuietly() {
   if (!window.vc || !window.vc.checkUpdate) return;
   try { const u = await window.vc.checkUpdate(); markUpdate(u); if (u.newer) toast('Có bản mới ' + u.latest + '. Bấm để cập nhật.', 'ok', () => { S.setSec = 'update'; location.hash = '#/settings'; route(); }); } catch (e) { /* offline or not logged in: the Settings page says why */ }
+}
+
+/* ---------- MCP: let an AI assistant drive the app ---------- */
+async function mcpCard() {
+  const m = await api('/mcp');
+  const copy = (text, what) => navigator.clipboard.writeText(text).then(() => toast('Đã chép ' + what, 'ok'), () => toast('Không chép được', 'err'));
+  const json = JSON.stringify(m.config, null, 2);
+  const block = (title, text, what, note) => h('div', { class: 'mcp-block' },
+    h('div', { class: 'row', style: 'margin-bottom:6px' }, h('b', { class: 'grow' }, title), btn('Chép', { icon: 'copy', cls: 'sm', onclick: () => copy(text, what) })),
+    h('pre', { class: 'mcp-code' }, text), note ? h('p', { class: 'muted small', style: 'margin:6px 0 0' }, note) : null);
+  const TOOLS = [['speak / speak_lines', 'đọc văn bản, mỗi dòng một file'], ['design_voice / clone_voice', 'thiết kế giọng từ mô tả, nhân bản từ file ghi âm'],
+    ['transcribe', 'chép lời, xuất txt/srt/vtt'], ['dub_start → dub_update → dub_render', 'lồng tiếng video, sửa bản dịch'],
+    ['make_audiobook', 'sách nói m4b/mp3 nhiều chương'], ['list_voices, history, settings, free_gpu…', 'xem giọng, lịch sử, đổi cài đặt']];
+  return h('div', { class: 'card' },
+    h('p', { style: 'margin-top:0' }, 'Cho trợ lý AI (Claude, Cursor, Hermes…) tự dùng VVoice thay bạn: chỉ cần nhắn kiểu "đọc đoạn này bằng giọng Nam trầm rồi lưu vào Desktop" hay "lồng tiếng video này sang tiếng Việt". AI gọi VVoice qua MCP, file kết quả lưu trong Documents\\VVoice và cũng hiện trong lịch sử của app. App chưa mở thì AI tự mở.'),
+    block('Claude Desktop, Cursor, Hermes… (dán vào phần mcpServers của file cấu hình)', json, 'cấu hình MCP'),
+    block('Claude Code (chạy trong terminal)', m.claude_code, 'lệnh'),
+    h('div', { class: 'lbl', style: 'margin-top:14px' }, 'AI làm được'),
+    h('ul', { class: 'mcp-tools' }, ...TOOLS.map(([n, d]) => h('li', null, h('code', null, n), ' — ' + d))),
+    h('p', { class: 'muted small', style: 'margin-bottom:0' }, m.ready ? 'Máy chủ MCP đã sẵn sàng ở ' + m.script : 'Chưa chép được máy chủ MCP vào thư mục dữ liệu, hãy mở lại app.'));
 }
 
 /* ---------- boot ---------- */
